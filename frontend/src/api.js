@@ -1,0 +1,55 @@
+// The only module that talks to the backend. The login cookie is httpOnly, so JavaScript never sees it.
+
+export class ApiError extends Error {
+  constructor(status, detail) {
+    super(typeof detail === 'string' ? detail : `Request failed (${status})`)
+    this.status = status
+    this.detail = detail
+  }
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(`/api${path}`, { credentials: 'same-origin', ...options })
+  if (response.status === 204) return null
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json') ? await response.json() : null
+  if (!response.ok) throw new ApiError(response.status, body?.detail)
+  return body
+}
+
+function postJson(path, data) {
+  return request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+}
+
+export const api = {
+  register: (email, password, displayName) =>
+    postJson('/auth/register', { email, password, display_name: displayName }),
+  login: (email, password) =>
+    request('/auth/cookie/login', {
+      method: 'POST',
+      body: new URLSearchParams({ username: email, password }),
+    }),
+  logout: () => request('/auth/cookie/logout', { method: 'POST' }),
+  me: () => request('/users/me'),
+  myHousehold: () => request('/households/me'),
+  createHousehold: (name) => postJson('/households', { name }),
+  joinHousehold: (code) => postJson('/households/join', { code }),
+}
+
+// Turns an API error into a sentence for the person using the app.
+const MESSAGES = {
+  LOGIN_BAD_CREDENTIALS: 'That email and password do not match.',
+  REGISTER_USER_ALREADY_EXISTS: 'There is already an account with that email.',
+  INVALID_JOIN_CODE: 'No household has that code. Check it and try again.',
+  ALREADY_IN_HOUSEHOLD: 'You are already in a household.',
+}
+
+export function errorMessage(error) {
+  if (error?.detail?.code === 'REGISTER_INVALID_PASSWORD') return error.detail.reason
+  if (error?.status === 422) return 'Please check the details you entered.'
+  return MESSAGES[error?.detail] || 'Something went wrong. Please try again.'
+}

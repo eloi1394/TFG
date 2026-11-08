@@ -1,0 +1,17 @@
+
+=== Example 1: feasible
+free A: [60, 60, 60, 60, 60, 120, 120]  free B: [30, 30, 30, 30, 30, 0, 120]  total tasks: 420 min
+  A: 255 min = 60.7 %  (target 60% ± 5)  overload: none
+  B: 165 min = 39.3 %  (target 40% ± 5)  overload: none
+  status: ['OPTIMAL', 'OPTIMAL', 'OPTIMAL']  time 0.09 s
+
+=== Example 2: overloaded (A away Mon-Wed)
+free A: [0, 0, 0, 60, 60, 120, 120]  free B: [30, 30, 30, 30, 30, 0, 120]  total tasks: 420 min
+  A: 240 min = 57.1 %  (target 60% ± 5)  overload: none
+  B: 180 min = 42.9 %  (target 40% ± 5)  overload: {'Mon': 15, 'Tue': 15, 'Wed': 15}
+  status: ['OPTIMAL', 'OPTIMAL', 'OPTIMAL']  time 0.05 s
+
+=== Example 3: infeasible (shop on Saturday, pinned to B)
+free A: [60, 60, 60, 60, 60, 120, 120]  free B: [30, 30, 30, 30, 30, 0, 120]  total tasks: 420 min
+INFEASIBLE ->
+  Weekly shop (Sat, pinned to B): no available member on its days
