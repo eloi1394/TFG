@@ -1,7 +1,7 @@
 """Shared helpers for the solver tests."""
 from collections import Counter
 
-from app.solver import PlanInput, PlanResult
+from app.solver import AllocationSolver, PlanInput, PlanResult
 
 
 def assert_hard_rules(plan_input: PlanInput, result: PlanResult) -> None:
@@ -16,3 +16,8 @@ def assert_hard_rules(plan_input: PlanInput, result: PlanResult) -> None:
         assert occ.pinned_to in (None, a.member_id), "pinned occurrences go to their member"
         assert members[a.member_id].free_min[a.day] > 0, "nobody gets a task on a day they are unavailable"
     assert sum(result.minutes.values()) == sum(o.duration_min for o in plan_input.occurrences)
+
+
+def make_solver(**kwargs) -> AllocationSolver:
+    """Solver for tests: 2 CP-SAT workers instead of 8, to keep memory use low on small machines."""
+    return AllocationSolver(**{"num_workers": 2, **kwargs})

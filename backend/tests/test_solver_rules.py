@@ -4,9 +4,9 @@ import pathlib
 
 import pytest
 
-from app.solver import (AllocationSolver, FeasibilityCheck, MemberInput, Occurrence, PlanInput, Problem,
+from app.solver import (FeasibilityCheck, MemberInput, Occurrence, PlanInput, Problem,
                         SolveStatus)
-from solver_helpers import assert_hard_rules
+from solver_helpers import assert_hard_rules, make_solver
 
 ALL = range(7)
 FREE = [60] * 7
@@ -31,7 +31,7 @@ def household(*occurrences, a_free=FREE, b_free=FREE, shares=(50, 50)):
 ])
 def test_invalid_input_raises(plan_input, message):
     with pytest.raises(ValueError, match=message):
-        AllocationSolver().solve(plan_input)
+        make_solver().solve(plan_input)
 
 
 # --- feasibility pre-check (§2.5.2, "Infeasible") ---
@@ -55,7 +55,7 @@ def test_precheck_reports_a_day_with_nobody_available_once():
 
 
 def test_infeasible_week_returns_problems_and_no_plan():
-    result = AllocationSolver().solve(household(Occurrence("shop", 60, [5], pinned_to="B"),
+    result = make_solver().solve(household(Occurrence("shop", 60, [5], pinned_to="B"),
                                                 b_free=[30] * 5 + [0, 120]))
     assert result.status == SolveStatus.INFEASIBLE
     assert not result.has_plan and result.assignments == ()
@@ -71,14 +71,14 @@ def test_hard_rules_with_pins_and_unavailable_days():
         Occurrence("laundry", 45, ALL),
         Occurrence("bins", 10, [2], pinned_to="B"),
         a_free=[0, 0, 60, 60, 60, 0, 120], b_free=[30, 30, 30, 30, 30, 30, 0])
-    result = AllocationSolver().solve(plan_input)
+    result = make_solver().solve(plan_input)
     assert_hard_rules(plan_input, result)
     shop = next(a for a in result.assignments if plan_input.occurrences[a.occurrence].task_id == "shop")
     assert (shop.member_id, shop.day) == ("A", 6)  # A is pinned and only free on Sunday
 
 
 def test_empty_week_is_a_valid_plan():
-    result = AllocationSolver().solve(household())
+    result = make_solver().solve(household())
     assert result.status == SolveStatus.OPTIMAL
     assert result.assignments == () and not result.overloaded
 
@@ -87,14 +87,14 @@ def test_empty_week_is_a_valid_plan():
 
 def test_time_limit_with_no_plan_found_returns_no_solution():
     plan_input = household(*[Occurrence(f"t{i}", 15, ALL) for i in range(10)])
-    result = AllocationSolver(budgets_s=(0.0, 0.0, 0.0)).solve(plan_input)
+    result = make_solver(budgets_s=(0.0, 0.0, 0.0)).solve(plan_input)
     assert result.status == SolveStatus.NO_SOLUTION
     assert not result.has_plan and result.assignments == ()
 
 
 def test_time_limit_in_a_later_level_keeps_the_plan_and_marks_it_feasible():
     plan_input = household(*[Occurrence(f"t{i}", 15, ALL) for i in range(10)])
-    result = AllocationSolver(budgets_s=(4.0, 0.0, 0.0)).solve(plan_input)
+    result = make_solver(budgets_s=(4.0, 0.0, 0.0)).solve(plan_input)
     assert result.status == SolveStatus.FEASIBLE  # "may not be optimal"
     assert_hard_rules(plan_input, result)
 
@@ -115,3 +115,13 @@ def test_solver_package_has_no_web_or_database_imports():
                 continue
             for name in names:
                 assert name.split(".")[0] not in forbidden, f"{path.name} imports {name}"
+
+
+def test_large_carry_over_still_gives_a_plan():
+    # a carry-over bigger than the whole week must make the plan unfair, never impossible
+    plan_input = PlanInput(members=[MemberInput("A", 50, FREE, adjustment_min=-10_000),
+                                    MemberInput("B", 50, FREE, adjustment_min=10_000)],
+                           occurrences=[Occurrence(f"t{i}", 30, ALL) for i in range(4)])
+    result = make_solver().solve(plan_input)
+    assert_hard_rules(plan_input, result)
+    assert result.minutes == {"A": 0, "B": 120}  # as close to the (clamped) band as possible
