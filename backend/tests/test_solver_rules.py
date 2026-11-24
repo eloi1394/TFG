@@ -34,7 +34,7 @@ def test_invalid_input_raises(plan_input, message):
         make_solver().solve(plan_input)
 
 
-# --- feasibility pre-check (§2.5.2, "Infeasible") ---
+# --- feasibility pre-check (section 2.5.2, "Infeasible") ---
 
 def test_precheck_passes_when_someone_is_available():
     assert FeasibilityCheck.check(household(Occurrence("t", 30, [5]))) == []
@@ -83,7 +83,7 @@ def test_empty_week_is_a_valid_plan():
     assert result.assignments == () and not result.overloaded
 
 
-# --- time limit (§2.5.2, "Time limit") ---
+# --- time limit (section 2.5.2, "Time limit") ---
 
 def test_time_limit_with_no_plan_found_returns_no_solution():
     plan_input = household(*[Occurrence(f"t{i}", 15, ALL) for i in range(10)])
@@ -99,7 +99,7 @@ def test_time_limit_in_a_later_level_keeps_the_plan_and_marks_it_feasible():
     assert_hard_rules(plan_input, result)
 
 
-# --- architecture: the solver stays standalone (CA2 §2.4.3) ---
+# --- architecture: the solver stays standalone (CA2 section 2.4.3) ---
 
 def test_solver_package_has_no_web_or_database_imports():
     forbidden = {"fastapi", "fastapi_users", "pydantic", "sqlalchemy", "starlette"}

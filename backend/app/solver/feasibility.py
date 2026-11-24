@@ -1,4 +1,4 @@
-"""Check run before CP-SAT (CA2 §2.5.2): finds the weeks for which no plan can exist, and says why.
+"""Check run before CP-SAT (CA2 section 2.5.2): finds the weeks for which no plan can exist, and says why.
 
 Only the hard rules can make a week infeasible. Free time above 0 can always be exceeded (overload), so an
 occurrence is impossible only if nobody allowed to do it (its pinned member, or anyone) is available on

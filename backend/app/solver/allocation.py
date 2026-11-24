@@ -1,4 +1,4 @@
-"""Weekly allocation with OR-Tools CP-SAT (CA2 §2.5.1). Ported from project/spikes/cpsat_spike.py.
+"""Weekly allocation with OR-Tools CP-SAT (CA2 section 2.5.1). Ported from project/spikes/cpsat_spike.py.
 
 x[o, m, d] = 1 if occurrence o goes to member m on day d. A variable only exists where it is allowed
 (an allowed day, the pinned member if any, free time > 0), which enforces the hard rules by itself.

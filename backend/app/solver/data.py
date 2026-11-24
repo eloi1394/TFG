@@ -103,5 +103,5 @@ class PlanResult:
 
     @property
     def overloaded(self) -> bool:
-        """The plan breaks a soft rule: someone is over their free time, or outside the split band (§2.5.2)."""
+        """The plan breaks a soft rule: someone is over their free time, or outside the split band (section 2.5.2)."""
         return self.total_overload_min > 0 or any(self.band_deviation_min.values())

@@ -1,4 +1,4 @@
-"""Standalone weekly allocation solver (CA2 §2.4.2 and §2.5). No web or database code may be imported here."""
+"""Standalone weekly allocation solver (CA2 section 2.4.2 and section 2.5). No web or database code may be imported here."""
 from .allocation import AllocationSolver
 from .data import (DAY_NAMES, DAYS, Assignment, MemberInput, Occurrence, PlanInput, PlanResult, Problem,
                    SolveStatus)
