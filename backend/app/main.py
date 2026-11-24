@@ -1,10 +1,12 @@
 """FastAPI application: the REST API under /api, plus the built Vue app (same origin)."""
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import FRONTEND_DIST
-from app.routers import households
+from app.errors import AppError
+from app.routers import households, weeks
 from app.schemas import UserCreate, UserRead, UserUpdate
 from app.users import auth_backend, fastapi_users
 
@@ -15,6 +17,13 @@ app.include_router(fastapi_users.get_auth_router(auth_backend), prefix=f"{API}/a
 app.include_router(fastapi_users.get_register_router(UserRead, UserCreate), prefix=f"{API}/auth", tags=["auth"])
 app.include_router(fastapi_users.get_users_router(UserRead, UserUpdate), prefix=f"{API}/users", tags=["users"])
 app.include_router(households.router, prefix=API)
+app.include_router(weeks.router, prefix=API)
+
+
+@app.exception_handler(AppError)
+async def app_error_response(_request: Request, error: AppError) -> JSONResponse:
+    """Errors raised by services and dependencies (app/errors.py) become {"detail": "<CODE>"}."""
+    return JSONResponse({"detail": error.code}, status_code=error.status_code)
 
 
 class SinglePageApp(StaticFiles):

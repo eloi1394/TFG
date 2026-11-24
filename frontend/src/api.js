@@ -38,6 +38,8 @@ export const api = {
   myHousehold: () => request('/households/me'),
   createHousehold: (name) => postJson('/households', { name }),
   joinHousehold: (code) => postJson('/households/join', { code }),
+  currentWeek: () => request('/weeks/current'),
+  week: (id) => request(`/weeks/${id}`),
 }
 
 // Turns an API error into a sentence for the person using the app.
@@ -46,6 +48,13 @@ const MESSAGES = {
   REGISTER_USER_ALREADY_EXISTS: 'There is already an account with that email.',
   INVALID_JOIN_CODE: 'No household has that code. Check it and try again.',
   ALREADY_IN_HOUSEHOLD: 'You are already in a household.',
+  NOT_IN_HOUSEHOLD: 'Create or join a household first.',
+  ADMIN_ONLY: 'Only an admin of the household can do this.',
+  WEEK_NOT_FOUND: 'That week does not exist.',
+  WEEK_NOT_DRAFT: 'This week is already confirmed, so it can no longer be edited.',
+  WEEK_NOT_CONFIRMED: 'The plan of this week has not been confirmed yet.',
+  WEEK_CLOSED: 'This week is closed and can no longer change.',
+  WEEK_STATUS_CHANGE_NOT_ALLOWED: 'The week can not move to that step from where it is now.',
 }
 
 export function errorMessage(error) {

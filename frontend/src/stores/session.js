@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { api, ApiError } from '@/api'
+import { useWeekStore } from '@/stores/week'
 
 export const useSessionStore = defineStore('session', {
   state: () => ({ user: null, household: null, loaded: false }),
@@ -35,6 +36,7 @@ export const useSessionStore = defineStore('session', {
       await api.logout()
       this.user = null
       this.household = null
+      useWeekStore().$reset()
     },
     async createHousehold(name) {
       this.household = await api.createHousehold(name)

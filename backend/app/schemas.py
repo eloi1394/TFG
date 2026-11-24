@@ -1,10 +1,11 @@
 """Pydantic API schemas, kept separate from the database models (decision 2026-10-04)."""
 import uuid
+from datetime import date, datetime
 
 from fastapi_users import schemas
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import Role
+from app.models import Role, SolverStatus, WeekStatus
 
 
 class UserRead(schemas.BaseUser[uuid.UUID]):
@@ -41,3 +42,16 @@ class HouseholdRead(BaseModel):
     my_role: Role
     join_code: str | None  # only sent to admins
     members: list[MemberRead]
+
+
+class WeekRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    start_date: date
+    status: WeekStatus
+    tolerance_pct: int
+    plan_generated_at: datetime | None
+    solver_status: SolverStatus | None
+    confirmed_at: datetime | None
+    closed_at: datetime | None
