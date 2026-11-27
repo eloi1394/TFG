@@ -44,5 +44,11 @@ export const useSessionStore = defineStore('session', {
     async joinHousehold(code) {
       this.household = await api.joinHousehold(code)
     },
+    async setRole(userId, role) {
+      this.household = await api.setRole(userId, role)
+    },
+    async setSplit(tolerancePct, shares) {
+      this.household = await api.setSplit(tolerancePct, shares)
+    },
   },
 })

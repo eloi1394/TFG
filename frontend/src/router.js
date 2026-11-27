@@ -5,6 +5,7 @@ import LoginView from '@/views/LoginView.vue'
 import HouseholdSetupView from '@/views/HouseholdSetupView.vue'
 import HomeView from '@/views/HomeView.vue'
 import WeekView from '@/views/WeekView.vue'
+import HouseholdView from '@/views/HouseholdView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -18,6 +19,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'home', component: HomeView },
         { path: 'week', name: 'week', component: WeekView },
+        { path: 'household', name: 'household', component: HouseholdView },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

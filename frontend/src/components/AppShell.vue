@@ -6,10 +6,11 @@ import { useSessionStore } from '@/stores/session'
 const session = useSessionStore()
 const router = useRouter()
 
-// Each later block adds its screens here (household page in block 1, ...).
+// Each later block adds its screens here.
 const links = [
   { title: 'Home', to: { name: 'home' }, icon: 'mdi-home-outline' },
   { title: 'This week', to: { name: 'week' }, icon: 'mdi-calendar-week' },
+  { title: 'Household', to: { name: 'household' }, icon: 'mdi-account-group-outline' },
 ]
 
 async function logout() {

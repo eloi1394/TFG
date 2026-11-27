@@ -28,6 +28,20 @@ class HouseholdJoin(BaseModel):
     code: str = Field(min_length=1, max_length=20)
 
 
+class RoleUpdate(BaseModel):
+    role: Role
+
+
+class ShareIn(BaseModel):
+    user_id: uuid.UUID
+    share_pct: int = Field(ge=0, le=100)
+
+
+class SplitUpdate(BaseModel):
+    tolerance_pct: int = Field(ge=0, le=50)
+    shares: list[ShareIn] = Field(min_length=1)
+
+
 class MemberRead(BaseModel):
     user_id: uuid.UUID
     display_name: str

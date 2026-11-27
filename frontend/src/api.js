@@ -17,13 +17,15 @@ async function request(path, options = {}) {
   return body
 }
 
-function postJson(path, data) {
+function sendJson(method, path, data) {
   return request(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
 }
+
+const postJson = (path, data) => sendJson('POST', path, data)
 
 export const api = {
   register: (email, password, displayName) =>
@@ -38,6 +40,9 @@ export const api = {
   myHousehold: () => request('/households/me'),
   createHousehold: (name) => postJson('/households', { name }),
   joinHousehold: (code) => postJson('/households/join', { code }),
+  setRole: (userId, role) => sendJson('PATCH', `/households/me/members/${userId}`, { role }),
+  setSplit: (tolerancePct, shares) =>
+    sendJson('PUT', '/households/me/split', { tolerance_pct: tolerancePct, shares }),
   currentWeek: () => request('/weeks/current'),
   week: (id) => request(`/weeks/${id}`),
 }
@@ -50,6 +55,10 @@ const MESSAGES = {
   ALREADY_IN_HOUSEHOLD: 'You are already in a household.',
   NOT_IN_HOUSEHOLD: 'Create or join a household first.',
   ADMIN_ONLY: 'Only an admin of the household can do this.',
+  MEMBER_NOT_FOUND: 'That person is not a member of your household.',
+  LAST_ADMIN: 'The household needs at least one admin. Make someone else admin first.',
+  SHARES_MUST_ADD_UP_TO_100: 'The shares must add up to 100 %.',
+  SHARES_MUST_LIST_EVERY_MEMBER: 'Someone joined or left meanwhile. Reload the page and try again.',
   WEEK_NOT_FOUND: 'That week does not exist.',
   WEEK_NOT_DRAFT: 'This week is already confirmed, so it can no longer be edited.',
   WEEK_NOT_CONFIRMED: 'The plan of this week has not been confirmed yet.',
