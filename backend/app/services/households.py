@@ -1,4 +1,4 @@
-"""Household business rules (US2, US3, UC2)."""
+"""Household business rules (US2-US4, US7, UC2)."""
 import secrets
 import uuid
 
@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.errors import NotFound, RuleViolation
 from app.models import Household, Membership, Role
 
 # No 0/O or 1/I, so a code read aloud or typed from a message is not ambiguous.
@@ -72,3 +73,34 @@ async def join_household(session: AsyncSession, user_id: uuid.UUID, code: str) -
     except IntegrityError:  # unique user_id: joined another household concurrently
         await session.rollback()
         raise AlreadyInHousehold from None
+
+
+async def set_role(session: AsyncSession, me: Membership, user_id: uuid.UUID, role: Role) -> None:
+    """Make a member admin, or an admin a member again (US4). `me` is the acting admin's membership, with the
+    household's members loaded. A household always keeps at least one admin."""
+    target = next((m for m in me.household.memberships if m.user_id == user_id), None)
+    if target is None:  # not a member of *this* household: same answer as a user who doesn't exist (NF1)
+        raise NotFound("MEMBER_NOT_FOUND")
+    if target.role == role:
+        return
+    admins = sum(1 for m in me.household.memberships if m.role == Role.admin)
+    if target.role == Role.admin and admins == 1:
+        raise RuleViolation("LAST_ADMIN")
+    target.role = role
+    await session.commit()
+
+
+async def set_split(session: AsyncSession, me: Membership, tolerance_pct: int, shares: list[tuple[uuid.UUID, int]]) -> None:
+    """Set the agreed split (US7): a share per member, adding up to 100, and the tolerance of the band.
+    Every member must be listed once, so a member who joined meanwhile can't be left out by accident.
+    This is the household's split; a week copies it when it starts (block 2), so it doesn't change a started week."""
+    members = {m.user_id: m for m in me.household.memberships}
+    listed = [user_id for user_id, _ in shares]
+    if len(set(listed)) != len(listed) or set(listed) != set(members):
+        raise RuleViolation("SHARES_MUST_LIST_EVERY_MEMBER")
+    if sum(share for _, share in shares) != 100:
+        raise RuleViolation("SHARES_MUST_ADD_UP_TO_100")
+    for user_id, share in shares:
+        members[user_id].share_pct = share
+    me.household.tolerance_pct = tolerance_pct
+    await session.commit()

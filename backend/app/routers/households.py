@@ -5,8 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_async_session
+from app.deps import require_admin
 from app.models import Membership, Role, User
-from app.schemas import HouseholdCreate, HouseholdJoin, HouseholdRead, MemberRead
+from app.schemas import HouseholdCreate, HouseholdJoin, HouseholdRead, MemberRead, RoleUpdate, SplitUpdate
 from app.services import households as service
 from app.users import current_active_user
 
@@ -63,3 +64,21 @@ async def join_household(body: HouseholdJoin, session: AsyncSession = Depends(ge
     except service.InvalidJoinCode:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "INVALID_JOIN_CODE") from None
     return await my_household(session, user_id)
+
+
+@router.patch("/me/members/{user_id}", response_model=HouseholdRead)
+async def change_member_role(user_id: uuid.UUID, body: RoleUpdate, session: AsyncSession = Depends(get_async_session),
+                             me: Membership = Depends(require_admin)):
+    """Admins only (US4). 404 MEMBER_NOT_FOUND if the user isn't in this household; 409 LAST_ADMIN."""
+    my_id = me.user_id
+    await service.set_role(session, me, user_id, body.role)
+    return await my_household(session, my_id)
+
+
+@router.put("/me/split", response_model=HouseholdRead)
+async def change_split(body: SplitUpdate, session: AsyncSession = Depends(get_async_session),
+                       me: Membership = Depends(require_admin)):
+    """Admins only (US7). 409 SHARES_MUST_LIST_EVERY_MEMBER or SHARES_MUST_ADD_UP_TO_100."""
+    my_id = me.user_id
+    await service.set_split(session, me, body.tolerance_pct, [(s.user_id, s.share_pct) for s in body.shares])
+    return await my_household(session, my_id)
