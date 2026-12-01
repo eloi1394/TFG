@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.errors import NotFound, RuleViolation
 from app.models import Household, Membership, Role
+from app.services.weeks import sync_draft_week
 
 # No 0/O or 1/I, so a code read aloud or typed from a message is not ambiguous.
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -69,6 +70,8 @@ async def join_household(session: AsyncSession, user_id: uuid.UUID, code: str) -
         raise InvalidJoinCode
     session.add(Membership(household_id=household.id, user_id=user_id, role=Role.member, share_pct=0))
     try:
+        await session.flush()
+        await sync_draft_week(session, household.id)  # joining while a week is prepared: part of it too
         await session.commit()
     except IntegrityError:  # unique user_id: joined another household concurrently
         await session.rollback()
@@ -93,7 +96,7 @@ async def set_role(session: AsyncSession, me: Membership, user_id: uuid.UUID, ro
 async def set_split(session: AsyncSession, me: Membership, tolerance_pct: int, shares: list[tuple[uuid.UUID, int]]) -> None:
     """Set the agreed split (US7): a share per member, adding up to 100, and the tolerance of the band.
     Every member must be listed once, so a member who joined meanwhile can't be left out by accident.
-    This is the household's split; a week copies it when it starts (block 2), so it doesn't change a started week."""
+    A week still being prepared (draft) follows it; confirmed and closed weeks keep the split they had."""
     members = {m.user_id: m for m in me.household.memberships}
     listed = [user_id for user_id, _ in shares]
     if len(set(listed)) != len(listed) or set(listed) != set(members):
@@ -103,4 +106,6 @@ async def set_split(session: AsyncSession, me: Membership, tolerance_pct: int, s
     for user_id, share in shares:
         members[user_id].share_pct = share
     me.household.tolerance_pct = tolerance_pct
+    await session.flush()
+    await sync_draft_week(session, me.household_id)  # a week still being prepared follows the new split
     await session.commit()

@@ -45,6 +45,10 @@ export const api = {
     sendJson('PUT', '/households/me/split', { tolerance_pct: tolerancePct, shares }),
   currentWeek: () => request('/weeks/current'),
   week: (id) => request(`/weeks/${id}`),
+  startWeek: () => request('/weeks', { method: 'POST' }),
+  weekSetup: (id) => request(`/weeks/${id}/setup`),
+  myAvailability: (id) => request(`/weeks/${id}/availability/me`),
+  saveMyAvailability: (id, freeMin) => sendJson('PUT', `/weeks/${id}/availability/me`, { free_min: freeMin }),
 }
 
 // Turns an API error into a sentence for the person using the app.
@@ -59,6 +63,8 @@ const MESSAGES = {
   LAST_ADMIN: 'The household needs at least one admin. Make someone else admin first.',
   SHARES_MUST_ADD_UP_TO_100: 'The shares must add up to 100 %.',
   SHARES_MUST_LIST_EVERY_MEMBER: 'Someone joined or left meanwhile. Reload the page and try again.',
+  WEEK_ALREADY_OPEN: 'This week has already been started.',
+  NOT_IN_THIS_WEEK: 'You joined after this week was confirmed, so you are part of the next one.',
   WEEK_NOT_FOUND: 'That week does not exist.',
   WEEK_NOT_DRAFT: 'This week is already confirmed, so it can no longer be edited.',
   WEEK_NOT_CONFIRMED: 'The plan of this week has not been confirmed yet.',
