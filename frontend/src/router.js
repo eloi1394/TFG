@@ -6,6 +6,7 @@ import HouseholdSetupView from '@/views/HouseholdSetupView.vue'
 import HomeView from '@/views/HomeView.vue'
 import WeekView from '@/views/WeekView.vue'
 import HouseholdView from '@/views/HouseholdView.vue'
+import AvailabilityView from '@/views/AvailabilityView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -19,6 +20,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'home', component: HomeView },
         { path: 'week', name: 'week', component: WeekView },
+        { path: 'week/availability', name: 'availability', component: AvailabilityView },
         { path: 'household', name: 'household', component: HouseholdView },
       ],
     },

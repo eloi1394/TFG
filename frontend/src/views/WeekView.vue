@@ -1,52 +1,159 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { errorMessage } from '@/api'
 
-// "This week": the entry point of the weekly flow (planning-flow-outline.md). For now it shows where the
-// week is; the screens behind each step are added block by block (CA3 coding plan).
+// "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft.
 const session = useSessionStore()
 const week = useWeekStore()
+const busy = ref(false)
+const actionError = ref('')
 
 onMounted(() => week.refresh())
 
+const formatDate = (iso, options) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, options)
 const startDate = computed(() =>
-  week.current
-    ? new Date(`${week.current.start_date}T00:00:00`).toLocaleDateString(undefined,
-      { weekday: 'long', day: 'numeric', month: 'long' })
-    : '')
+  week.current ? formatDate(week.current.start_date, { weekday: 'long', day: 'numeric', month: 'long' }) : '')
+const setup = computed(() => week.setup)
+const mine = computed(() => setup.value?.members.find((m) => m.user_id === session.user.id))
+const hours = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ''}`.trim() : `${min} min`)
 
-const nextStep = computed(() => {
-  if (!week.current) {
-    return session.isAdmin
-      ? 'Start the week to set up its tasks and plan.'
-      : 'An admin of the household will start the week.'
+// Why "Generate plan" isn't available yet, in the order the household would fix them.
+const blockers = computed(() => {
+  if (!setup.value) return []
+  const list = []
+  if (setup.value.missing_availability.length) {
+    list.push(`Free time not set yet: ${setup.value.missing_availability.join(', ')}`)
   }
-  if (week.current.status === 'draft') {
-    return 'The week is being prepared: free time, tasks and the plan.'
-  }
-  return 'The plan is confirmed. Tick your tasks as you do them.'
+  if (!setup.value.task_count) list.push('No tasks yet')
+  return list
 })
+
+async function start() {
+  busy.value = true
+  actionError.value = ''
+  try {
+    await week.start()
+  } catch (e) {
+    actionError.value = errorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
-  <v-card class="pa-5" elevation="1">
-    <h1 class="text-title-large mb-3">This week</h1>
+  <v-progress-linear v-if="!week.loaded" indeterminate aria-label="Loading the week" />
 
-    <v-progress-linear v-if="!week.loaded" indeterminate aria-label="Loading the week" />
+  <v-alert v-else-if="week.error" type="error" variant="tonal">{{ errorMessage(week.error) }}</v-alert>
 
-    <v-alert v-else-if="week.error" type="error" variant="tonal">{{ errorMessage(week.error) }}</v-alert>
-
-    <template v-else>
-      <p class="mb-2">
-        <v-chip :color="week.current ? 'primary' : undefined" variant="tonal" size="small" class="mr-2">
-          {{ week.statusLabel }}
-        </v-chip>
-        <span v-if="week.current">Week of {{ startDate }}</span>
-        <span v-else>No week has been started yet.</span>
+  <!-- S1: no open week -->
+  <v-card v-else-if="!week.current" class="pa-5" elevation="1">
+    <h1 class="text-title-large mb-2">This week</h1>
+    <p class="mb-4">No week has been started yet.</p>
+    <template v-if="session.isAdmin">
+      <p class="text-body-medium text-medium-emphasis mb-4">
+        Starting the week lets everyone enter their free time, and you add the week's tasks. It starts on the coming
+        Monday, with the household's current split.
       </p>
-      <p class="text-body-medium text-medium-emphasis">{{ nextStep }}</p>
+      <v-btn color="primary" :loading="busy" prepend-icon="mdi-calendar-plus" @click="start">Start the week</v-btn>
     </template>
+    <p v-else class="text-body-medium text-medium-emphasis">An admin of the household will start the week.</p>
+    <v-alert v-if="actionError" type="error" variant="tonal" class="mt-3" role="alert">{{ actionError }}</v-alert>
+  </v-card>
+
+  <!-- S2: week being prepared -->
+  <template v-else-if="week.current.status === 'draft' && setup">
+    <v-card class="pa-5 mb-4" elevation="1">
+      <div class="d-flex align-center flex-wrap ga-2 mb-1">
+        <h1 class="text-title-large">Week of {{ startDate }}</h1>
+        <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
+      </div>
+      <p class="text-body-medium text-medium-emphasis">
+        Everyone sets their free time, an admin adds the tasks, then the plan is generated.
+      </p>
+    </v-card>
+
+    <v-row>
+      <v-col cols="12" md="6">
+        <v-card class="pa-5 h-100" elevation="1">
+          <h2 class="text-title-medium mb-2">
+            <v-icon :icon="setup.missing_availability.length ? 'mdi-clock-outline' : 'mdi-check-circle-outline'"
+                    :color="setup.missing_availability.length ? undefined : 'success'" aria-hidden="true" />
+            Free time
+          </h2>
+          <p class="mb-2">
+            {{ setup.members.length - setup.missing_availability.length }} of {{ setup.members.length }} members
+            have set it.
+          </p>
+          <v-list density="compact" class="pa-0 mb-3">
+            <v-list-item v-for="m in setup.members" :key="m.user_id" class="px-0">
+              <v-list-item-title>{{ m.display_name }}</v-list-item-title>
+              <template #append>
+                <span v-if="m.availability_set">{{ hours(m.free_min) }}</span>
+                <span v-else class="text-medium-emphasis">not set</span>
+              </template>
+            </v-list-item>
+          </v-list>
+          <v-btn v-if="mine" :to="{ name: 'availability' }" :color="mine.availability_set ? undefined : 'primary'"
+                 :variant="mine.availability_set ? 'tonal' : 'flat'" prepend-icon="mdi-clock-edit-outline">
+            {{ mine.availability_set ? 'Change my free time' : 'Set my free time' }}
+          </v-btn>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" md="6">
+        <v-card class="pa-5 h-100" elevation="1">
+          <h2 class="text-title-medium mb-2">Agreed split</h2>
+          <v-list density="compact" class="pa-0">
+            <v-list-item v-for="m in setup.members" :key="m.user_id" class="px-0">
+              <v-list-item-title>{{ m.display_name }}</v-list-item-title>
+              <template #append>{{ m.share_pct }} %</template>
+            </v-list-item>
+          </v-list>
+          <p class="text-body-medium mb-3">Tolerance ± {{ setup.tolerance_pct }} %</p>
+          <p class="text-body-small text-medium-emphasis">
+            Follows the household's split until the plan is confirmed.
+            <router-link v-if="session.isAdmin" :to="{ name: 'household' }">Change it</router-link>
+          </p>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
+        <v-card class="pa-5" elevation="1">
+          <h2 class="text-title-medium mb-2">Tasks</h2>
+          <p class="mb-1">{{ setup.task_count }} tasks · {{ hours(setup.task_min) }} this week</p>
+          <p class="text-body-medium text-medium-emphasis">
+            Free time this week: {{ hours(setup.free_min) }} for {{ hours(setup.task_min) }} of tasks.
+          </p>
+          <v-alert v-if="setup.likely_overloaded && setup.task_count" type="warning" variant="tonal" class="mt-3">
+            There are more task minutes than free time, so this week will probably be overloaded.
+          </v-alert>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
+        <v-card class="pa-5" elevation="1">
+          <h2 class="text-title-medium mb-2">Plan</h2>
+          <p v-if="setup.ready_to_generate">Everything is ready to generate the plan.</p>
+          <template v-else>
+            <p class="mb-1">Before the plan can be generated:</p>
+            <ul class="ml-5 text-body-medium">
+              <li v-for="b in blockers" :key="b">{{ b }}</li>
+            </ul>
+          </template>
+        </v-card>
+      </v-col>
+    </v-row>
+  </template>
+
+  <!-- confirmed week: running the week comes in block 6 -->
+  <v-card v-else class="pa-5" elevation="1">
+    <div class="d-flex align-center flex-wrap ga-2 mb-1">
+      <h1 class="text-title-large">Week of {{ startDate }}</h1>
+      <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
+    </div>
+    <p class="text-body-medium text-medium-emphasis">The plan is confirmed. Tick your tasks as you do them.</p>
   </v-card>
 </template>

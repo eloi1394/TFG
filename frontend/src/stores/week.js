@@ -9,19 +9,24 @@ export const STATUS_LABELS = {
 }
 
 export const useWeekStore = defineStore('week', {
-  state: () => ({ current: null, loaded: false, error: null }),
+  state: () => ({ current: null, setup: null, loaded: false, error: null }),
   getters: {
     status: (state) => state.current?.status ?? null,
     statusLabel: (state) => (state.current ? STATUS_LABELS[state.current.status] : 'Not started'),
   },
   actions: {
+    async start() {
+      await api.startWeek()
+      await this.refresh()
+    },
     async load() {
       if (!this.loaded) await this.refresh()
     },
-    // Call after anything that changes the week (later blocks: start, generate, confirm, close).
+    // Call after anything that changes the week (start, availability, later: tasks, generate, confirm, close).
     async refresh() {
       try {
         this.current = await api.currentWeek()
+        this.setup = this.current ? await api.weekSetup(this.current.id) : null
         this.error = null
       } catch (error) {
         this.error = error
@@ -31,3 +36,4 @@ export const useWeekStore = defineStore('week', {
     },
   },
 })
+
