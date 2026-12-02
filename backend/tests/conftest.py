@@ -7,6 +7,7 @@ from pathlib import Path
 _tmp = Path(tempfile.mkdtemp(prefix="tfg-tests-"))
 os.environ["TFG_DATABASE_URL"] = f"sqlite+aiosqlite:///{_tmp / 'test.db'}"
 os.environ["TFG_COOKIE_SECURE"] = "false"
+os.environ["TFG_SOLVER_WORKERS"] = "2"  # small machines: less memory
 
 import httpx  # noqa: E402
 import pytest_asyncio  # noqa: E402

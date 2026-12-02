@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import Forbidden
 from app.models import Availability, Week, WeekMember
-from app.services.weeks import require_draft
+from app.services.weeks import discard_plan, require_draft
 
 DAYS = 7
 
@@ -44,6 +44,7 @@ async def set_my_availability(session: AsyncSession, week: Week, user_id: uuid.U
     require_draft(week)
     if await session.get(WeekMember, (week.id, user_id)) is None:
         raise Forbidden("NOT_IN_THIS_WEEK")
+    await discard_plan(session, week)
     await session.execute(delete(Availability).where(Availability.week_id == week.id, Availability.user_id == user_id))
     session.add_all(Availability(week_id=week.id, user_id=user_id, weekday=d, free_min=m) for d, m in enumerate(free_min))
     await session.commit()

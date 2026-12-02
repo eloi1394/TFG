@@ -13,3 +13,6 @@ SECRET = os.environ.get("TFG_SECRET", "dev-only-secret-do-not-use-in-production-
 COOKIE_SECURE = os.environ.get("TFG_COOKIE_SECURE", "false").lower() == "true"
 
 FRONTEND_DIST = BACKEND_DIR.parent / "frontend" / "dist"
+
+# CP-SAT parallel workers. 8 is what the 10 s limit was validated with (CA2 section 2.5.3); fewer use less memory.
+SOLVER_WORKERS = int(os.environ.get("TFG_SOLVER_WORKERS", "8"))
