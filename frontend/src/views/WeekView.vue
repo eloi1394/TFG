@@ -1,16 +1,22 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
-import { errorMessage } from '@/api'
+import { api, errorMessage } from '@/api'
 
 // "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft.
 const session = useSessionStore()
 const week = useWeekStore()
+const router = useRouter()
 const busy = ref(false)
 const actionError = ref('')
+const hasPreviousWeek = ref(false)
 
-onMounted(() => week.refresh())
+onMounted(async () => {
+  await week.refresh()
+  if (!week.current && session.isAdmin) hasPreviousWeek.value = (await api.weeks()).length > 0
+})
 
 const formatDate = (iso, options) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, options)
 const startDate = computed(() =>
@@ -30,11 +36,14 @@ const blockers = computed(() => {
   return list
 })
 
-async function start() {
+// S1 options (planning-flow-outline.md): repeat last week's tasks as they are, use them as a starting point,
+// or start empty. The last two open the task list.
+async function start(copyTasks, thenEditTasks) {
   busy.value = true
   actionError.value = ''
   try {
-    await week.start()
+    await week.start(copyTasks)
+    if (thenEditTasks) router.push({ name: 'tasks' })
   } catch (e) {
     actionError.value = errorMessage(e)
   } finally {
@@ -57,7 +66,18 @@ async function start() {
         Starting the week lets everyone enter their free time, and you add the week's tasks. It starts on the coming
         Monday, with the household's current split.
       </p>
-      <v-btn color="primary" :loading="busy" prepend-icon="mdi-calendar-plus" @click="start">Start the week</v-btn>
+      <div v-if="hasPreviousWeek" class="d-flex flex-wrap ga-2">
+        <v-btn color="primary" :loading="busy" prepend-icon="mdi-repeat" @click="start(true, false)">
+          Repeat last week's tasks
+        </v-btn>
+        <v-btn variant="tonal" :disabled="busy" prepend-icon="mdi-pencil-outline" @click="start(true, true)">
+          Start from last week's tasks and edit
+        </v-btn>
+        <v-btn variant="text" :disabled="busy" @click="start(false, true)">Start empty</v-btn>
+      </div>
+      <v-btn v-else color="primary" :loading="busy" prepend-icon="mdi-calendar-plus" @click="start(false, true)">
+        Start the week
+      </v-btn>
     </template>
     <p v-else class="text-body-medium text-medium-emphasis">An admin of the household will start the week.</p>
     <v-alert v-if="actionError" type="error" variant="tonal" class="mt-3" role="alert">{{ actionError }}</v-alert>
@@ -122,7 +142,15 @@ async function start() {
 
       <v-col cols="12">
         <v-card class="pa-5" elevation="1">
-          <h2 class="text-title-medium mb-2">Tasks</h2>
+          <div class="d-flex align-center flex-wrap ga-2 mb-2">
+            <h2 class="text-title-medium">Tasks</h2>
+            <v-spacer />
+            <v-btn :to="{ name: 'tasks' }" :color="session.isAdmin && !setup.task_count ? 'primary' : undefined"
+                   :variant="session.isAdmin && !setup.task_count ? 'flat' : 'tonal'"
+                   prepend-icon="mdi-format-list-checks">
+              {{ session.isAdmin ? 'Manage tasks' : 'See tasks' }}
+            </v-btn>
+          </div>
           <p class="mb-1">{{ setup.task_count }} tasks · {{ hours(setup.task_min) }} this week</p>
           <p class="text-body-medium text-medium-emphasis">
             Free time this week: {{ hours(setup.free_min) }} for {{ hours(setup.task_min) }} of tasks.

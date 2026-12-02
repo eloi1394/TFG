@@ -33,6 +33,11 @@ async def get_open_week(session: AsyncSession, household_id: int) -> Week | None
         select(Week).where(Week.household_id == household_id, Week.status != WeekStatus.closed))
 
 
+async def list_weeks(session: AsyncSession, household_id: int) -> list[Week]:
+    return list((await session.scalars(
+        select(Week).where(Week.household_id == household_id).order_by(Week.start_date.desc()))).all())
+
+
 async def get_household_week(session: AsyncSession, household_id: int, week_id: int) -> Week:
     """A week of this household. Another household's week gives the same 404 as a missing one (NF1)."""
     week = await session.scalar(select(Week).where(Week.id == week_id, Week.household_id == household_id))
