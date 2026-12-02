@@ -15,8 +15,8 @@ export const useWeekStore = defineStore('week', {
     statusLabel: (state) => (state.current ? STATUS_LABELS[state.current.status] : 'Not started'),
   },
   actions: {
-    async start() {
-      await api.startWeek()
+    async start(copyLastWeekTasks = false) {
+      await api.startWeek(copyLastWeekTasks)
       await this.refresh()
     },
     async load() {
