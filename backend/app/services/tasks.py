@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import NotFound, RuleViolation
 from app.models import Frequency, Task, Week, WeekMember
-from app.services.weeks import days_in_mask, require_draft
+from app.services.weeks import days_in_mask, discard_plan, require_draft
 
 
 def days_to_mask(days: list[int]) -> int:
@@ -47,6 +47,7 @@ def _apply(task: Task, name: str, duration_min: int, frequency: Frequency, days:
 
 async def create_task(session: AsyncSession, week: Week, **fields) -> Task:
     require_draft(week)
+    await discard_plan(session, week)
     await _check_pin(session, week, fields["pinned_user_id"])
     task = Task(week_id=week.id)
     _apply(task, **fields)
@@ -57,6 +58,7 @@ async def create_task(session: AsyncSession, week: Week, **fields) -> Task:
 
 async def update_task(session: AsyncSession, week: Week, task_id: int, **fields) -> Task:
     require_draft(week)
+    await discard_plan(session, week)
     task = await _get_task(session, week, task_id)
     await _check_pin(session, week, fields["pinned_user_id"])
     _apply(task, **fields)
@@ -66,6 +68,7 @@ async def update_task(session: AsyncSession, week: Week, task_id: int, **fields)
 
 async def delete_task(session: AsyncSession, week: Week, task_id: int) -> None:
     require_draft(week)
+    await discard_plan(session, week)
     await session.delete(await _get_task(session, week, task_id))
     await session.commit()
 

@@ -13,12 +13,13 @@ the split they were planned and done with.
 """
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import NotFound, RuleViolation
-from app.models import Availability, Frequency, Household, Membership, Task, User, Week, WeekMember, WeekStatus
+from app.models import (Assignment, Availability, Frequency, Household, Membership, Task, User, Week, WeekMember,
+                        WeekStatus)
 
 TRANSITIONS: dict[WeekStatus, set[WeekStatus]] = {
     WeekStatus.draft: {WeekStatus.confirmed},
@@ -76,6 +77,18 @@ def move_to(week: Week, status: WeekStatus) -> None:
 
 
 
+
+async def discard_plan(session: AsyncSession, week: Week) -> None:
+    """Decision 5: a generated plan only matches the tasks, availability and split it was made from, so any
+    change to them in a draft week deletes it; the admin generates again. The caller commits."""
+    if week.status != WeekStatus.draft:
+        return
+    task_ids = select(Task.id).where(Task.week_id == week.id)
+    await session.execute(delete(Assignment).where(Assignment.task_id.in_(task_ids)))
+    week.plan_generated_at = None
+    week.solver_status = None
+    week.solve_ms = None
+
 # --- starting a week (S1) ---
 
 def coming_monday(today: date) -> date:
@@ -117,6 +130,7 @@ async def sync_draft_week(session: AsyncSession, household_id: int) -> None:
     memberships = (await session.scalars(select(Membership).where(Membership.household_id == household_id))).all()
     in_week = {wm.user_id: wm for wm in
                (await session.scalars(select(WeekMember).where(WeekMember.week_id == week.id))).all()}
+    await discard_plan(session, week)  # the split or the members changed
     week.tolerance_pct = household.tolerance_pct
     for m in memberships:
         if m.user_id in in_week:

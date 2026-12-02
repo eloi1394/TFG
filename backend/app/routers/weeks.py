@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_async_session
 from app.deps import current_membership, require_admin
 from app.models import Membership
-from app.schemas import AvailabilityRead, AvailabilityUpdate, WeekRead, WeekSetupRead, WeekStart
-from app.services import availability, tasks
+from app.schemas import AvailabilityRead, AvailabilityUpdate, PlanRead, WeekRead, WeekSetupRead, WeekStart
+from app.services import availability, planning, tasks
 from app.services import weeks as service
 
 router = APIRouter(prefix="/weeks", tags=["weeks"])
@@ -67,3 +67,20 @@ async def save_my_availability(week_id: int, body: AvailabilityUpdate,
     week = await service.get_household_week(session, me.household_id, week_id)
     await availability.set_my_availability(session, week, user_id, body.free_min)
     return await availability.get_my_availability(session, week, user_id)
+
+
+@router.post("/{week_id}/plan", response_model=PlanRead)
+async def generate_plan(week_id: int, session: AsyncSession = Depends(get_async_session),
+                        me: Membership = Depends(require_admin)):
+    """UC1: generate (or regenerate) the week's plan. Admins only (decision 6), draft weeks only.
+    409 AVAILABILITY_MISSING / NO_TASKS. An impossible week is not an error: status "infeasible" + problems."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await planning.generate(session, week)
+
+
+@router.get("/{week_id}/plan", response_model=PlanRead)
+async def read_plan(week_id: int, session: AsyncSession = Depends(get_async_session),
+                    me: Membership = Depends(current_membership)):
+    """The saved plan, for every member, also before it's confirmed (decision 2)."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await planning.plan_view(session, week)

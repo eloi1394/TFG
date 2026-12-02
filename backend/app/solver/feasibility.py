@@ -23,7 +23,7 @@ class FeasibilityCheck:
                 reason = f"pinned to member {o.pinned_to!r}, who is unavailable on {days}"
             else:
                 reason = f"no member is available on {days}"
-            problem = Problem(task_id=o.task_id, reason=reason)
+            problem = Problem(task_id=o.task_id, reason=reason, days=tuple(sorted(o.days)), pinned_to=o.pinned_to)
             if problem not in problems:  # an each_day task gives one occurrence per day: report each reason once
                 problems.append(problem)
         return problems

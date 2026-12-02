@@ -43,7 +43,7 @@ def test_precheck_passes_when_someone_is_available():
 def test_precheck_names_the_task_and_the_pin():
     plan_input = household(Occurrence("shop", 60, [5], pinned_to="B"), b_free=[30] * 5 + [0, 120])
     assert FeasibilityCheck.check(plan_input) == [
-        Problem("shop", "pinned to member 'B', who is unavailable on Sat")]
+        Problem("shop", "pinned to member 'B', who is unavailable on Sat", days=(5,), pinned_to="B")]
 
 
 def test_precheck_reports_a_day_with_nobody_available_once():
@@ -51,7 +51,7 @@ def test_precheck_reports_a_day_with_nobody_available_once():
     # an each_day task gives one occurrence per day; only Saturday's is impossible, reported once
     plan_input = household(*[Occurrence("cook", 30, [d]) for d in ALL], Occurrence("cook", 30, [5]),
                            a_free=away, b_free=away)
-    assert FeasibilityCheck.check(plan_input) == [Problem("cook", "no member is available on Sat")]
+    assert FeasibilityCheck.check(plan_input) == [Problem("cook", "no member is available on Sat", days=(5,))]
 
 
 def test_infeasible_week_returns_problems_and_no_plan():

@@ -126,23 +126,31 @@ class AllocationSolver:
 
 
 def _result(plan_input: PlanInput, plan, status: SolveStatus, solve_ms: int) -> PlanResult:
+    members = plan_input.members
+    return summarize(plan_input, [Assignment(o, members[m].id, d) for o, m, d in plan], status, solve_ms)
+
+
+def summarize(plan_input: PlanInput, assignments, status: SolveStatus, solve_ms: int = 0) -> PlanResult:
+    """The figures of a plan: minutes per member, overload per member and day, distance from the band.
+    Used on a fresh solver result, and on a plan read back from the database (results are calculated,
+    not stored: CA2 section 2.3.5)."""
     members, occ = plan_input.members, plan_input.occurrences
     total = sum(t.duration_min for t in occ)
     per_day = defaultdict(int)
-    for o, m, d in plan:
-        per_day[m, d] += occ[o].duration_min
+    for a in assignments:
+        per_day[a.member_id, a.day] += occ[a.occurrence].duration_min
 
     minutes, overload, band = {}, {}, {}
-    for m, member in enumerate(members):
-        mins = sum(per_day[m, d] for d in range(DAYS))
+    for member in members:
+        mins = sum(per_day[member.id, d] for d in range(DAYS))
         minutes[member.id] = mins
-        overload[member.id] = {d: per_day[m, d] - member.free_min[d] for d in range(DAYS)
-                               if per_day[m, d] > member.free_min[d]}
+        overload[member.id] = {d: per_day[member.id, d] - member.free_min[d] for d in range(DAYS)
+                               if per_day[member.id, d] > member.free_min[d]}
         lo, hi = split_band(member, plan_input.tolerance_pct, total)
         band[member.id] = mins - hi if mins > hi else mins - lo if mins < lo else 0
 
-    assignments = tuple(Assignment(o, members[m].id, d) for o, m, d in sorted(plan))
-    return PlanResult(status, assignments, minutes, overload, band, solve_ms=solve_ms)
+    ordered = tuple(sorted(assignments, key=lambda a: (a.occurrence, a.day)))
+    return PlanResult(status, ordered, minutes, overload, band, solve_ms=solve_ms)
 
 
 def split_band(member: MemberInput, tolerance_pct: int, total_min: int) -> tuple[int, int]:

@@ -70,7 +70,7 @@ def test_example_3_infeasible_week_names_the_task():
 
     assert result.status == SolveStatus.INFEASIBLE
     assert not result.has_plan
-    assert result.problems == (Problem("shop", "pinned to member 'B', who is unavailable on Sat"),)
+    assert result.problems == (Problem("shop", "pinned to member 'B', who is unavailable on Sat", days=(SAT,), pinned_to="B"),)
 
 
 @pytest.mark.parametrize("fix", ["allow Sunday", "remove the pin", "B free on Saturday"])

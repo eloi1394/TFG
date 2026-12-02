@@ -140,3 +140,50 @@ class TaskRead(BaseModel):
     pinned_user_id: uuid.UUID | None
     minutes_per_week: int            # once = duration; each_day = duration x number of days
     copied_from_id: int | None
+
+
+class PlanMember(BaseModel):
+    user_id: uuid.UUID
+    display_name: str
+    share_pct: int
+    band_min: int                    # minutes the member should get: (share ± tolerance) of the week
+    band_max: int
+    minutes: int                     # minutes planned for them
+    pct: float                       # their % of the week's task minutes
+    free_min: list[int]              # their free minutes per day (7)
+    overload_min: int                # minutes over their free time, in total
+    overload_by_day: dict[int, int]  # weekday -> minutes over that day
+    band_deviation_min: int          # < 0 under the band, > 0 over it, 0 inside
+
+
+class PlanAssignment(BaseModel):
+    task_id: int
+    task_name: str
+    duration_min: int
+    user_id: uuid.UUID
+    display_name: str
+    weekday: int                     # 0 = Monday
+    done: bool
+
+
+class PlanProblem(BaseModel):
+    task_id: int | None
+    task_name: str | None
+    days: list[int]
+    pinned_user_id: uuid.UUID | None
+    message: str                     # with names: "Weekly shop (Sat, pinned to Sam): Sam is unavailable on Saturday"
+
+
+class PlanRead(BaseModel):
+    """UC1 / screens S6-S8. status: optimal | feasible ("may not be optimal") | infeasible | no_solution (time
+    limit) | null (no plan generated yet, or the last one was discarded by an edit)."""
+    week_id: int
+    status: str | None
+    generated_at: datetime | None
+    solve_ms: int | None
+    overloaded: bool
+    total_min: int
+    tolerance_pct: int
+    members: list[PlanMember]
+    assignments: list[PlanAssignment]
+    problems: list[PlanProblem]

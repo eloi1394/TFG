@@ -71,9 +71,12 @@ class PlanInput:
 
 @dataclass(frozen=True)
 class Problem:
-    """Why no plan exists, in terms the household can act on (UC1 A2)."""
+    """Why no plan exists, in terms the household can act on (UC1 A2). `days` and `pinned_to` let the caller
+    write the message with names ("Weekly shop (Sat, pinned to Sam): ..."); `reason` is a plain fallback."""
     task_id: Hashable | None          # None when the problem isn't tied to one task
     reason: str
+    days: tuple[int, ...] = ()        # the occurrence's allowed days, none of them possible
+    pinned_to: Hashable | None = None
 
 
 @dataclass(frozen=True)
