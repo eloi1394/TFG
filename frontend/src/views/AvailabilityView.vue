@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
+import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
 
 // S3 My free time: the minutes I can spend on tasks each day of this week (US6, decisions 1 and 3).
 const week = useWeekStore()
@@ -86,6 +87,7 @@ async function save() {
       <v-alert v-else-if="!saved" type="info" variant="tonal" class="mb-4" role="status">
         Not set yet for this week.
       </v-alert>
+      <PlanDiscardWarning />
       <v-alert v-if="!editable" type="warning" variant="tonal" class="mb-4">
         The plan of this week is confirmed, so the free time can no longer change.
       </v-alert>

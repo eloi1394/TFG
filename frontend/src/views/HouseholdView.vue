@@ -1,10 +1,14 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useSessionStore } from '@/stores/session'
+import { useWeekStore } from '@/stores/week'
+import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
 import { errorMessage } from '@/api'
 
 // Household page (US4, US7): members and roles, and the agreed split. Admins edit, members only see.
 const session = useSessionStore()
+const week = useWeekStore()
+onMounted(() => week.load())
 const household = computed(() => session.household)
 const members = computed(() => household.value.members)
 const adminCount = computed(() => members.value.filter((m) => m.role === 'admin').length)
@@ -64,6 +68,7 @@ async function saveSplit() {
     await session.setSplit(Number(tolerance.value),
       members.value.map((m) => ({ user_id: m.user_id, share_pct: Number(shares.value[m.user_id]) })))
     splitSaved.value = true
+    await week.refresh() // a draft week follows the split, and its generated plan is discarded
   } catch (e) {
     splitError.value = errorMessage(e)
   } finally {
@@ -114,6 +119,7 @@ async function saveSplit() {
 
         <!-- Admins: edit -->
         <v-form v-if="session.isAdmin" @submit.prevent="saveSplit">
+          <PlanDiscardWarning />
           <v-row dense>
             <v-col v-for="member in members" :key="member.user_id" cols="12" sm="6">
               <v-text-field v-model.number="shares[member.user_id]" type="number" min="0" max="100"
@@ -139,7 +145,7 @@ async function saveSplit() {
             </v-btn>
           </div>
           <v-alert v-if="splitSaved && !changed" type="success" variant="tonal" class="mt-3" role="status">
-            Split saved. It applies to weeks started from now on.
+            Split saved. It applies to the week being prepared and the next ones; a confirmed week keeps its split.
           </v-alert>
           <v-alert v-if="splitError" type="error" variant="tonal" class="mt-3" role="alert">{{ splitError }}</v-alert>
         </v-form>

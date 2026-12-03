@@ -1,13 +1,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
+import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
 
 // S4 Tasks and S4b task editor (US8, US9). Admins edit while the week is a draft; members only see.
 const session = useSessionStore()
 const week = useWeekStore()
+const route = useRoute()
 const router = useRouter()
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -19,6 +21,9 @@ onMounted(async () => {
   await week.load()
   if (!week.current) return router.replace({ name: 'week' })
   await reload()
+  // S7 quick fix "Edit the task" opens its editor straight away
+  const toEdit = tasks.value.find((t) => t.id === Number(route.query.edit))
+  if (toEdit && canEdit.value) openEdit(toEdit)
 })
 
 async function reload() {
@@ -122,6 +127,7 @@ async function confirmDelete() {
       Duration counts hands-on minutes only. The planner gives each occurrence to one person on one of its days.
     </p>
 
+    <PlanDiscardWarning v-if="canEdit" />
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading the tasks" />
 
     <template v-else>

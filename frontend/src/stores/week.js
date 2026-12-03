@@ -11,12 +11,19 @@ export const STATUS_LABELS = {
 export const useWeekStore = defineStore('week', {
   state: () => ({ current: null, setup: null, loaded: false, error: null }),
   getters: {
+    // a generated plan of a draft week: saving an edit discards it (decision 5)
+    hasDraftPlan: (state) => state.current?.status === 'draft' && !!state.current?.plan_generated_at,
     status: (state) => state.current?.status ?? null,
     statusLabel: (state) => (state.current ? STATUS_LABELS[state.current.status] : 'Not started'),
   },
   actions: {
     async start(copyLastWeekTasks = false) {
       await api.startWeek(copyLastWeekTasks)
+      await this.refresh()
+    },
+    // S6 → S9 (UC1 step 5): admins only; an overloaded plan needs acceptOverload ("Confirm anyway").
+    async confirm(acceptOverload = false) {
+      await api.confirmPlan(this.current.id, acceptOverload)
       await this.refresh()
     },
     async load() {

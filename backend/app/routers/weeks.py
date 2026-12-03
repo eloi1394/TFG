@@ -1,11 +1,13 @@
-"""Week endpoints: list and start weeks, a week's setup status, and each member's availability (blocks 0, 2, 3)."""
+"""Week endpoints: list and start weeks, a week's setup status, each member's availability, and the plan:
+generate, read and confirm it (blocks 0, 2-5)."""
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_async_session
 from app.deps import current_membership, require_admin
 from app.models import Membership
-from app.schemas import AvailabilityRead, AvailabilityUpdate, PlanRead, WeekRead, WeekSetupRead, WeekStart
+from app.schemas import (AvailabilityRead, AvailabilityUpdate, PlanRead, WeekConfirm, WeekRead, WeekSetupRead,
+                         WeekStart)
 from app.services import availability, planning, tasks
 from app.services import weeks as service
 
@@ -84,3 +86,12 @@ async def read_plan(week_id: int, session: AsyncSession = Depends(get_async_sess
     """The saved plan, for every member, also before it's confirmed (decision 2)."""
     week = await service.get_household_week(session, me.household_id, week_id)
     return await planning.plan_view(session, week)
+
+
+@router.post("/{week_id}/confirm", response_model=WeekRead)
+async def confirm_plan(week_id: int, body: WeekConfirm | None = None,
+                       session: AsyncSession = Depends(get_async_session), me: Membership = Depends(require_admin)):
+    """UC1 step 5 (S6 → S9). Admins only. 409 NO_PLAN_TO_CONFIRM / OVERLOAD_NOT_ACCEPTED / WEEK_NOT_DRAFT.
+    After this the week's tasks, split, members and availability are frozen; only ticking changes it."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await planning.confirm(session, week, body.accept_overload if body else False)
