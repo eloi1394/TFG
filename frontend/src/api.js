@@ -53,6 +53,8 @@ export const api = {
   deleteTask: (weekId, taskId) => request(`/weeks/${weekId}/tasks/${taskId}`, { method: 'DELETE' }),
   plan: (weekId) => request(`/weeks/${weekId}/plan`),
   generatePlan: (weekId) => request(`/weeks/${weekId}/plan`, { method: 'POST' }),
+  confirmPlan: (weekId, acceptOverload = false) =>
+    postJson(`/weeks/${weekId}/confirm`, { accept_overload: acceptOverload }),
   weekSetup: (id) => request(`/weeks/${id}/setup`),
   myAvailability: (id) => request(`/weeks/${id}/availability/me`),
   saveMyAvailability: (id, freeMin) => sendJson('PUT', `/weeks/${id}/availability/me`, { free_min: freeMin }),
@@ -74,6 +76,8 @@ const MESSAGES = {
   NOT_IN_THIS_WEEK: 'You joined after this week was confirmed, so you are part of the next one.',
   AVAILABILITY_MISSING: 'Everyone has to set their free time for this week before the plan is generated.',
   NO_TASKS: "Add the week's tasks before generating the plan.",
+  NO_PLAN_TO_CONFIRM: 'There is no plan to confirm. Generate the plan first.',
+  OVERLOAD_NOT_ACCEPTED: 'This plan is overloaded. Use "Confirm anyway" if the household accepts it.',
   TASK_NOT_FOUND: 'That task no longer exists. Reload the page.',
   PINNED_MEMBER_NOT_IN_WEEK: 'That person is not part of this week, so the task can not be pinned to them.',
   WEEK_NOT_FOUND: 'That week does not exist.',

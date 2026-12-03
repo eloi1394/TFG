@@ -102,6 +102,9 @@ class WeekSetupRead(BaseModel):
     ready_to_generate: bool
 
 
+class WeekConfirm(BaseModel):
+    accept_overload: bool = False  # "Confirm anyway" for an overloaded plan (decision 4)
+
 
 class WeekStart(BaseModel):
     copy_last_week_tasks: bool = False  # US10: repeat last week's tasks (as they are, or to edit)

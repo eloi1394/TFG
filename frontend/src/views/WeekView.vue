@@ -4,8 +4,10 @@ import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
+import { formatDate } from '@/format'
 
-// "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft.
+// "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
+// S9 once the plan is confirmed. The plan itself (S5-S8) is PlanView.
 const session = useSessionStore()
 const week = useWeekStore()
 const router = useRouter()
@@ -18,7 +20,7 @@ onMounted(async () => {
   if (!week.current && session.isAdmin) hasPreviousWeek.value = (await api.weeks()).length > 0
 })
 
-const formatDate = (iso, options) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, options)
+const generatedFormat = { weekday: 'short', day: 'numeric', month: 'short' }
 const startDate = computed(() =>
   week.current ? formatDate(week.current.start_date, { weekday: 'long', day: 'numeric', month: 'long' }) : '')
 const setup = computed(() => week.setup)
@@ -164,7 +166,19 @@ async function start(copyTasks, thenEditTasks) {
       <v-col cols="12">
         <v-card class="pa-5" elevation="1">
           <h2 class="text-title-medium mb-2">Plan</h2>
-          <p v-if="setup.ready_to_generate">Everything is ready to generate the plan.</p>
+          <template v-if="week.hasDraftPlan">
+            <p class="mb-3">
+              A plan was generated on {{ formatDate(week.current.plan_generated_at, generatedFormat) }}.
+              {{ session.isAdmin ? 'Review it and confirm it.' : 'An admin will confirm it.' }}
+            </p>
+            <v-btn :to="{ name: 'plan' }" color="primary" prepend-icon="mdi-calendar-check">See the plan</v-btn>
+          </template>
+          <template v-else-if="setup.ready_to_generate">
+            <p class="mb-3">Everything is ready to generate the plan.</p>
+            <v-btn v-if="session.isAdmin" :to="{ name: 'plan', query: { generate: 1 } }" color="primary"
+                   prepend-icon="mdi-auto-fix">Generate plan</v-btn>
+            <p v-else class="text-body-medium text-medium-emphasis">An admin will generate it.</p>
+          </template>
           <template v-else>
             <p class="mb-1">Before the plan can be generated:</p>
             <ul class="ml-5 text-body-medium">
@@ -176,12 +190,15 @@ async function start(copyTasks, thenEditTasks) {
     </v-row>
   </template>
 
-  <!-- confirmed week: running the week comes in block 6 -->
+  <!-- S9 confirmed week (my tasks and ticking come in block 6) -->
   <v-card v-else class="pa-5" elevation="1">
     <div class="d-flex align-center flex-wrap ga-2 mb-1">
       <h1 class="text-title-large">Week of {{ startDate }}</h1>
       <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
     </div>
-    <p class="text-body-medium text-medium-emphasis">The plan is confirmed. Tick your tasks as you do them.</p>
+    <v-alert type="success" variant="tonal" class="my-3" role="status">
+      <span class="text-high-emphasis">Plan confirmed on {{ formatDate(week.current.confirmed_at, generatedFormat) }}.</span>
+    </v-alert>
+    <v-btn :to="{ name: 'plan' }" color="primary" prepend-icon="mdi-calendar-check">See the plan</v-btn>
   </v-card>
 </template>

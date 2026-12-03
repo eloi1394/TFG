@@ -13,11 +13,12 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import SOLVER_WORKERS
 from app.errors import RuleViolation
-from app.models import Assignment, Availability, Frequency, SolverStatus, Task, User, Week, WeekMember
+from app.models import (Assignment, Availability, Frequency, SolverStatus, Task, User, Week, WeekMember,
+                        WeekStatus)
 from app.solver import (AllocationSolver, MemberInput, Occurrence, PlanInput, PlanResult, Problem, SolveStatus,
                         split_band, summarize)
 from app.solver import Assignment as PlannedAssignment
-from app.services.weeks import days_in_mask, discard_plan, require_draft
+from app.services.weeks import days_in_mask, discard_plan, move_to, require_draft
 
 SOLVER = AllocationSolver(num_workers=SOLVER_WORKERS)
 
@@ -107,6 +108,21 @@ async def plan_view(session: AsyncSession, week: Week) -> dict:
                for a in saved if (a.task_id, a.weekday) in data.occurrence_of]
     result = summarize(data.plan_input, planned, FROM_DB_STATUS[week.solver_status], week.solve_ms or 0)
     return view(data, result, done={(a.task_id, a.weekday): a.done for a in saved})
+
+
+async def confirm(session: AsyncSession, week: Week, accept_overload: bool) -> Week:
+    """UC1 step 5 / US18: the admin confirms the generated plan; the week moves to confirmed and its members,
+    shares and plan are frozen (only ticking changes it from now on). 409 NO_PLAN_TO_CONFIRM if no plan is
+    saved; an overloaded plan needs accept_overload ("Confirm anyway", decision 4), else 409 OVERLOAD_NOT_ACCEPTED."""
+    require_draft(week)
+    if week.solver_status is None:
+        raise RuleViolation("NO_PLAN_TO_CONFIRM")
+    plan = await plan_view(session, week)
+    if plan["overloaded"] and not accept_overload:
+        raise RuleViolation("OVERLOAD_NOT_ACCEPTED")
+    move_to(week, WeekStatus.confirmed)
+    await session.commit()
+    return week
 
 
 # --- the response: names instead of ids ---
