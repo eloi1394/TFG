@@ -10,7 +10,8 @@ import PlanGrid from '@/components/PlanGrid.vue'
 
 // The week's plan (planning-flow-outline.md): S5 Generating, S6 Plan review (feasible or overloaded),
 // S7 No plan (impossible week), S8 No plan (time limit), S9 Confirmed. Admins generate and confirm; members see
-// the plan read-only, also before it's confirmed (decision 2).
+// the plan read-only, also before it's confirmed (decision 2). Once confirmed it's S11 Household week, with each
+// member's progress and, for admins, S12 Close week.
 const session = useSessionStore()
 const week = useWeekStore()
 const route = useRoute()
@@ -86,6 +87,33 @@ const bandLines = computed(() => (plan.value?.members ?? []).filter((m) => m.ban
 const nameOf = (userId) => plan.value?.members.find((m) => m.user_id === userId)?.display_name ?? 'someone'
 const inWeek = computed(() => plan.value?.members.some((m) => m.user_id === me.value))
 
+// --- S11 household week: minutes done vs planned per member ---
+const progress = computed(() => (plan.value?.members ?? []).map((m) => {
+  const mine = plan.value.assignments.filter((a) => a.user_id === m.user_id)
+  const planned = mine.reduce((sum, a) => sum + a.duration_min, 0)
+  const done = mine.filter((a) => a.done).reduce((sum, a) => sum + a.duration_min, 0)
+  return { ...m, planned, done, value: planned ? (100 * done) / planned : 0 }
+}))
+const unticked = computed(() => (plan.value?.assignments ?? []).filter((a) => !a.done).length)
+
+// --- S12 close week (admin): unticked tasks count as missed (UC3 A2) ---
+const closeDialog = ref(false)
+const closing = ref(false)
+const closeError = ref('')
+async function closeWeek() {
+  closing.value = true
+  closeError.value = ''
+  try {
+    const id = await week.close()
+    closeDialog.value = false
+    router.push({ name: 'results', params: { id } })
+  } catch (e) {
+    closeError.value = errorMessage(e)
+  } finally {
+    closing.value = false
+  }
+}
+
 // --- confirm (S6 → S9), with the overload summary for "Confirm anyway" (decision 4) ---
 const confirmDialog = ref(false)
 const confirming = ref(false)
@@ -118,7 +146,7 @@ async function confirm() {
   <template v-else>
     <v-card class="pa-5 mb-4" elevation="1">
       <div class="d-flex align-center flex-wrap ga-2 mb-1">
-        <h1 class="text-title-large">Plan for the week of {{ startDate }}</h1>
+        <h1 class="text-title-large">{{ isConfirmed ? 'Household week' : 'Plan for the week' }} of {{ startDate }}</h1>
         <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
         <v-chip v-if="hasPlan && plan.overloaded" size="small" color="warning" variant="tonal"
                 prepend-icon="mdi-alert-outline">Overloaded</v-chip>
@@ -221,8 +249,25 @@ async function confirm() {
         </div>
       </v-alert>
 
+      <v-card v-if="isConfirmed" class="pa-5 mb-4" elevation="1">
+        <h2 class="text-title-medium mb-3">Done so far</h2>
+        <div v-for="m in progress" :key="m.user_id" class="mb-3">
+          <div class="d-flex">
+            <span class="font-weight-medium">{{ m.display_name }}</span>
+            <v-spacer />
+            <span class="text-body-medium">{{ m.done }} of {{ m.planned }} min</span>
+          </div>
+          <v-progress-linear :model-value="m.value" color="primary" height="8" rounded
+                             :aria-label="`${m.display_name}: ${m.done} of ${m.planned} minutes done`" />
+        </div>
+        <div v-if="session.isAdmin" class="d-flex align-center flex-wrap ga-2 mt-4">
+          <v-btn color="primary" prepend-icon="mdi-flag-checkered" @click="closeDialog = true">Close week</v-btn>
+          <span class="text-body-small text-medium-emphasis">Ends the ticking and shows the week's results.</span>
+        </div>
+      </v-card>
+
       <v-card class="pa-5 mb-4" elevation="1">
-        <h2 class="text-title-medium mb-3">Fair share</h2>
+        <h2 class="text-title-medium mb-3">{{ isConfirmed ? 'Planned share' : 'Fair share' }}</h2>
         <FairnessMeter :plan="plan" />
       </v-card>
 
@@ -246,6 +291,24 @@ async function confirm() {
       </v-card>
     </template>
   </template>
+
+  <v-dialog v-model="closeDialog" max-width="480">
+    <v-card class="pa-5">
+      <h2 class="text-title-medium mb-2">Close the week?</h2>
+      <p v-if="unticked" class="mb-2">
+        <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" />
+        {{ unticked }} {{ unticked === 1 ? 'task is' : 'tasks are' }} still unticked; {{ unticked === 1 ? 'it' : 'they' }}
+        will count as missed.
+      </p>
+      <p v-else class="mb-2">Every task is ticked.</p>
+      <p class="text-body-medium">After closing, nobody can tick tasks in this week any more.</p>
+      <v-alert v-if="closeError" type="error" variant="tonal" class="mt-3" role="alert">{{ closeError }}</v-alert>
+      <div class="d-flex justify-end ga-2 mt-4">
+        <v-btn variant="text" :disabled="closing" @click="closeDialog = false">Cancel</v-btn>
+        <v-btn color="primary" :loading="closing" @click="closeWeek">Close week</v-btn>
+      </div>
+    </v-card>
+  </v-dialog>
 
   <v-dialog v-model="confirmDialog" max-width="480">
     <v-card v-if="plan" class="pa-5">

@@ -26,6 +26,13 @@ export const useWeekStore = defineStore('week', {
       await api.confirmPlan(this.current.id, acceptOverload)
       await this.refresh()
     },
+    // S12 (UC3 step 4): admins only; afterwards there's no open week until the next one is started.
+    async close() {
+      const id = this.current.id
+      await api.closeWeek(id)
+      await this.refresh()
+      return id
+    },
     async load() {
       if (!this.loaded) await this.refresh()
     },
