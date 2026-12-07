@@ -15,14 +15,15 @@ const router = useRouter()
 const busy = ref(false)
 const actionError = ref('')
 const hasPreviousWeek = ref(false)
-const lastClosed = ref(null) // S13: the results of the week just closed
+const lastClosed = ref(null) // S13: the results of the most recent closed week
 
 onMounted(async () => {
   await week.refresh()
-  if (!week.current) {
+  if (!week.current || week.current.status === 'confirmed') {
     const weeks = await api.weeks()
     hasPreviousWeek.value = weeks.length > 0
-    lastClosed.value = weeks.find((w) => w.status === 'closed') ?? null
+    const closed = weeks.filter((w) => w.status === 'closed')
+    lastClosed.value = closed.sort((a, b) => b.start_date.localeCompare(a.start_date))[0] ?? null
   }
 })
 
@@ -212,6 +213,8 @@ async function start(copyTasks, thenEditTasks) {
         <h1 class="text-title-large">Week of {{ startDate }}</h1>
         <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
         <v-spacer />
+        <v-btn v-if="lastClosed" :to="{ name: 'results', params: { id: lastClosed.id } }" variant="text"
+               prepend-icon="mdi-chart-bar">Last week's results</v-btn>
         <v-btn :to="{ name: 'plan' }" variant="tonal" prepend-icon="mdi-account-group-outline">Household week</v-btn>
       </div>
       <p class="text-body-medium text-medium-emphasis">

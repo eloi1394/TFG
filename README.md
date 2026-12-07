@@ -3,7 +3,8 @@
 A web application that gives a household a weekly plan of its chores, split the way its members agreed.
 Final degree project (TFG), UOC.
 
-This file is for developers: how to run, test and find your way in the code.
+This file is for developers: how to run, test and find your way in the code. To just try the app (Docker,
+demo accounts), see [INSTALL.md](INSTALL.md).
 
 ## Structure
 
@@ -15,6 +16,8 @@ This file is for developers: how to run, test and find your way in the code.
 | `backend/app/models.py`, `schemas.py` | SQLAlchemy tables, and the request / response shapes of the API |
 | `backend/app/errors.py` | Errors the API returns as `{"detail": CODE}`: 403 forbidden, 404 not found, 409 rule broken |
 | `backend/migrations/` | Alembic migrations |
+| `backend/scripts/seed_demo.py` | Demo households and accounts (see [INSTALL.md](INSTALL.md)); `--reset` puts them back |
+| `Dockerfile`, `docker-compose.yml` | One image: Node builds the frontend, Python serves it and the API |
 | `backend/tests/` | pytest tests (see below) |
 | `frontend/src/` | Vue 3 + Vuetify app: `views/` (one per screen), `components/`, `stores/` (Pinia), `api.js`, `router.js` |
 | `e2e/` | Browser scenario: two people run a whole week in Chrome |
@@ -73,7 +76,7 @@ changes by ticking; a closed week never changes.
 
 ## Tests
 
-From `backend/`: `../.venv/Scripts/python -m pytest` (about 180 tests, a few minutes; the solver runs with 2
+From `backend/`: `../.venv/Scripts/python -m pytest` (about 180 tests, under 2 minutes; the solver runs with 2
 workers in tests, `TFG_SOLVER_WORKERS`).
 
 | File | What it checks |
@@ -82,6 +85,7 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 | `test_foundations.py`, `test_auth_household.py`, `test_household_settings.py`, `test_weeks_availability.py`, `test_tasks.py` | Each API area |
 | `test_planning.py`, `test_confirm.py`, `test_running.py` | Generate, confirm, tick, close, results |
 | `test_rules.py` | The rules of CA2 section 2.3.4, one test each |
+| `test_seed_demo.py` | The demo data: runs twice without errors; each demo week gives its expected outcome |
 | `test_permissions.py` | Every endpoint against: not logged in, no household, non-admin, another household. Fails if a new endpoint isn't added to the sweep |
 
 ### Browser scenario
