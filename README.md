@@ -84,7 +84,7 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 | `test_solver_rules.py`, `test_solver_worked_examples.py` | The planner on its own: shares, overload, infeasibility, the CA2 worked examples |
 | `test_foundations.py`, `test_auth_household.py`, `test_household_settings.py`, `test_weeks_availability.py`, `test_tasks.py` | Each API area |
 | `test_planning.py`, `test_confirm.py`, `test_running.py` | Generate, confirm, tick, close, results |
-| `test_rules.py` | The rules of CA2 section 2.3.4, one test each |
+| `test_rules.py` | The rules of CA2 section 2.3.4: which test checks each one (and the tests no other file has) |
 | `test_seed_demo.py` | The demo data: runs twice without errors; each demo week gives its expected outcome |
 | `test_permissions.py` | Every endpoint against: not logged in, no household, non-admin, another household. Fails if a new endpoint isn't added to the sweep |
 

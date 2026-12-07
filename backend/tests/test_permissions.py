@@ -11,8 +11,7 @@ A test fails if the API has an endpoint that isn't in ENDPOINTS, so a new endpoi
 import pytest
 
 from app.main import app
-from conftest import client, signed_in
-from test_planning import example_week, household_with, task
+from conftest import client, example_week, household_with, signed_in, task
 
 # (method, path, body). {week}, {task}, {assignment}, {user} are the victim household's ids.
 SPLIT = {"tolerance_pct": 5, "shares": []}  # filled in with the caller's members where it matters

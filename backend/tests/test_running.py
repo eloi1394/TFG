@@ -4,7 +4,7 @@ The results are checked against a hand-computed example (pinned tasks, so the pl
 """
 from datetime import date, timedelta
 
-from test_planning import A_AWAY, ALL, example_week, household_with, task
+from conftest import A_AWAY, example_week, household_with, task
 
 
 async def confirmed(alex, base):
@@ -90,19 +90,6 @@ async def test_a_draft_week_cant_be_closed():
     await alex.post(f"{base}/plan")
     response = await alex.post(f"{base}/close")
     assert response.status_code == 409 and response.json() == {"detail": "WEEK_NOT_CONFIRMED"}
-
-
-async def test_a_closed_week_never_changes():
-    alex, _bo, _ids, base, _ = await example_week()
-    plan = await confirmed(alex, base)
-    await alex.post(f"{base}/close")
-    tasks = (await alex.get(f"{base}/tasks")).json()
-    for response in (await alex.post(f"{base}/tasks", json=task("Bins", 10, "once", ALL)),
-                     await alex.delete(f"{base}/tasks/{tasks[0]['id']}"),
-                     await alex.post(f"{base}/plan"),
-                     await alex.post(f"{base}/confirm")):
-        assert response.status_code == 409 and response.json() == {"detail": "WEEK_CLOSED"}
-    assert (await alex.get(f"{base}/plan")).json()["assignments"] == plan["assignments"]
 
 
 # --- results (US25), checked by hand ---

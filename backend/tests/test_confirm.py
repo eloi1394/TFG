@@ -8,8 +8,7 @@ from sqlalchemy import select
 
 from app.db import async_session_maker
 from app.models import Week, WeekMember
-from conftest import signed_in
-from test_planning import A_AWAY, ALL, example_week, household_with, saved_assignments, task
+from conftest import A_AWAY, ALL, example_week, saved_assignments, signed_in, task
 
 
 async def test_admin_confirms_a_feasible_plan():
@@ -66,29 +65,12 @@ async def test_accept_overload_is_not_needed_for_a_plan_that_fits():
     assert response.status_code == 200
 
 
-async def test_only_admins_confirm():
-    alex, bo, _ids, base, _ = await example_week()
-    await alex.post(f"{base}/plan")
-    response = await bo.post(f"{base}/confirm")
-    assert response.status_code == 403 and response.json() == {"detail": "ADMIN_ONLY"}
-    assert (await alex.get(f"{base}")).json()["status"] == "draft"
-
-
 async def test_a_week_is_confirmed_only_once():
     alex, _bo, _ids, base, _ = await example_week()
     await alex.post(f"{base}/plan")
     await alex.post(f"{base}/confirm")
     response = await alex.post(f"{base}/confirm")
     assert response.status_code == 409 and response.json() == {"detail": "WEEK_NOT_DRAFT"}
-
-
-async def test_another_household_cant_confirm():
-    alex, _bo, _ids, base, _ = await example_week()
-    await alex.post(f"{base}/plan")
-    (bea,), _ = await household_with("Bea")  # an admin, but of her own household
-    response = await bea.post(f"{base}/confirm")
-    assert response.status_code == 404 and response.json() == {"detail": "WEEK_NOT_FOUND"}
-    assert (await alex.get(f"{base}")).json()["status"] == "draft"
 
 
 # --- after confirming, the week only changes through ticking ---

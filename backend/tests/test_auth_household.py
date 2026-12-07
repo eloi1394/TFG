@@ -2,13 +2,7 @@
 import pytest
 
 from app.config import FRONTEND_DIST
-from conftest import client, signed_in
-
-
-async def create_household(c, name="Home"):
-    response = await c.post("/api/households", json={"name": name})
-    assert response.status_code == 201, response.text
-    return response.json()
+from conftest import client, create_household, signed_in
 
 
 @pytest.mark.skipif(not FRONTEND_DIST.is_dir(), reason="frontend not built")
@@ -47,11 +41,6 @@ async def test_registration_cannot_create_a_superuser():
         "email": "a@example.com", "password": "correct-horse", "display_name": "A", "is_superuser": True})
     assert response.status_code == 201
     assert response.json()["is_superuser"] is False
-
-
-async def test_household_requires_login():
-    assert (await client().get("/api/households/me")).status_code == 401
-    assert (await client().post("/api/households", json={"name": "Home"})).status_code == 401
 
 
 async def test_new_user_has_no_household():
