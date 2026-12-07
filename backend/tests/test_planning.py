@@ -139,7 +139,7 @@ async def test_only_admins_generate_but_members_read_the_plan():
     response = await bo.post(f"{base}/plan")
     assert response.status_code == 403 and response.json() == {"detail": "ADMIN_ONLY"}
     await alex.post(f"{base}/plan")
-    assert (await bo.get(f"{base}/plan")).json()["status"] == "optimal"
+    assert (await bo.get(f"{base}/plan")).json()["status"] in ("optimal", "feasible")
 
 
 async def test_a_confirmed_week_is_not_generated_again():

@@ -1,0 +1,194 @@
+"""Browser scenario (block 7 of the CA3 coding plan): two people run one whole week in a real browser.
+
+Eloi signs up and creates a household; Gisela joins it. Eloi sets the split (60 / 40), starts the week and adds
+the tasks of the CA2 worked examples; both enter their free time. The first plan is impossible (the weekly shop
+is pinned to Gisela on Saturday, when she isn't available), the quick fix opens the task, and the second plan is
+overloaded (Eloi is away Monday to Wednesday): Eloi confirms it anyway. Both tick tasks (each only their own),
+Eloi closes the week and both read the results. Any browser console error fails the scenario.
+
+Needs: `pip install playwright` (it drives the installed Chrome) and the app running, e.g. on a throwaway database:
+    TFG_DATABASE_URL=sqlite+aiosqlite:///scenario.db alembic upgrade head   (from backend/)
+    TFG_DATABASE_URL=sqlite+aiosqlite:///scenario.db python -m uvicorn app.main:app --port 8000
+Run:  python e2e/week_scenario.py [base URL]          Screenshots go to e2e/out/.
+The accounts get a unique suffix, so it can run again on the same database. Never point it at real data.
+"""
+import re
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+OUT = Path(__file__).resolve().parent / "out"
+RUN = str(int(time.time()))
+PASSWORD = "scenario-password"
+
+problems = []
+
+
+def step(text):
+    print("ok:", text)
+
+
+def watch(page):
+    """Collect browser errors. A 401 on the first "who am I?" call, before logging in, is expected."""
+    def on_console(m):
+        if m.type == "error" and "status of 401" not in m.text:
+            problems.append(f"console error on {page.url}: {m.text.splitlines()[0]}")
+    page.on("console", on_console)
+    page.on("pageerror", lambda e: problems.append(f"pageerror on {page.url}: {e}"))
+
+
+def shot(page, name):
+    page.wait_for_timeout(300)
+    page.screenshot(path=OUT / f"{name}.png", full_page=True)
+
+
+def sign_up(page, name, email):
+    page.goto(BASE)
+    page.get_by_role("tab", name="Sign up").click()
+    page.get_by_label("Your name").fill(name)
+    page.get_by_label("Email").fill(email)
+    page.get_by_label("Password").fill(PASSWORD)
+    page.get_by_role("button", name="Create account").click()
+    expect(page).to_have_url(f"{BASE}/household/setup")
+
+
+def set_free_time(page, minutes):
+    page.goto(f"{BASE}/week/availability")
+    for day, value in zip(("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"), minutes):
+        page.get_by_label(f"{day}, minutes").fill(str(value))
+    page.get_by_role("button", name="Save for this week").click()
+    expect(page).to_have_url(f"{BASE}/week")
+
+
+def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
+    page.get_by_role("button", name="Add a task").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Name").fill(name)
+    dialog.get_by_label("Duration").fill(str(minutes))
+    if every_day:
+        dialog.get_by_label("On every day selected below").check()
+    if days is not None:                       # all 7 are selected by default: untick the others
+        for i, d in enumerate(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")):
+            if i not in days:
+                dialog.get_by_text(d, exact=True).click()
+    if pinned_to:
+        dialog.get_by_label("Always done by").click(force=True)  # Vuetify covers the input with its field
+        page.get_by_role("option", name=pinned_to).click()
+    dialog.get_by_role("button", name="Add task").click()
+    expect(page.get_by_role("dialog")).to_be_hidden()
+    expect(page.get_by_text(name, exact=True)).to_be_visible()
+
+
+OUT.mkdir(exist_ok=True)
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="chrome", headless=True)
+    eloi_ctx = browser.new_context(viewport={"width": 1100, "height": 800})
+    eloi = eloi_ctx.new_page(); watch(eloi)
+    gisela_ctx = browser.new_context(viewport={"width": 1100, "height": 800})
+    gisela = gisela_ctx.new_page(); watch(gisela)
+
+    # --- household: Eloi creates it, Gisela joins
+    sign_up(eloi, "Eloi", f"eloi.{RUN}@example.com")
+    eloi.get_by_label("Household name").fill("Scenario home")
+    eloi.get_by_role("button", name="Create household").click()
+    code = eloi.get_by_test_id("join-code").inner_text()
+    sign_up(gisela, "Gisela", f"gisela.{RUN}@example.com")
+    gisela.get_by_label("Join code").fill(code)
+    gisela.get_by_role("button", name="Join household").click()
+    expect(gisela.get_by_text("Scenario home")).to_be_visible()
+    step("Eloi created the household and Gisela joined it")
+
+    # --- split 60 / 40 ± 5
+    eloi.goto(f"{BASE}/household")
+    eloi.get_by_label("Eloi's share").fill("60")
+    eloi.get_by_label("Gisela's share").fill("40")
+    eloi.get_by_role("button", name="Save split").click()
+    expect(eloi.get_by_text("Split saved.")).to_be_visible()
+    step("split saved")
+
+    # --- start the week, add the tasks of the CA2 worked examples
+    eloi.goto(f"{BASE}/week")
+    eloi.get_by_role("button", name="Start the week").click()
+    expect(eloi).to_have_url(f"{BASE}/week/tasks")
+    add_task(eloi, "Cooking", 30, every_day=True)
+    add_task(eloi, "Dishes", 15, every_day=True)
+    add_task(eloi, "Laundry", 45, every_day=False)
+    add_task(eloi, "Weekly shop", 60, every_day=False, days=[5], pinned_to="Gisela")
+    expect(eloi.get_by_text("7 h of tasks")).to_be_visible()
+    shot(eloi, "1-tasks")
+    step("week started with 4 tasks (7 h)")
+
+    # --- free time: Eloi away Monday to Wednesday, Gisela not on Saturday
+    set_free_time(eloi, [0, 0, 0, 60, 60, 120, 120])
+    set_free_time(gisela, [30, 30, 30, 30, 30, 0, 120])
+    eloi.reload()
+    expect(eloi.get_by_text("Everything is ready to generate the plan.")).to_be_visible()
+    expect(gisela.get_by_role("link", name="Generate plan")).to_have_count(0)   # only admins generate
+    step("both set their free time; only the admin can generate")
+
+    # --- impossible week (S7), then the quick fix
+    eloi.get_by_role("link", name="Generate plan").click()
+    expect(eloi.get_by_text("No plan is possible this week")).to_be_visible(timeout=15_000)
+    expect(eloi.get_by_text("Weekly shop (Sat, pinned to Gisela): Gisela is unavailable on Saturday")).to_be_visible()
+    expect(eloi.get_by_role("button", name="Confirm plan")).to_have_count(0)
+    shot(eloi, "2-impossible")
+    eloi.get_by_role("link", name="Edit the task's days or pin").click()
+    dialog = eloi.get_by_role("dialog")
+    expect(dialog.get_by_label("Name")).to_have_value("Weekly shop")
+    dialog.get_by_text("Sun", exact=True).click()                 # allow Sunday too
+    dialog.get_by_role("button", name="Save").click()
+    expect(eloi.get_by_role("dialog")).to_be_hidden()
+    step("impossible week explained by name; the quick fix opened the task")
+
+    # --- overloaded week (S6), confirmed anyway (decision 4)
+    eloi.goto(f"{BASE}/week")
+    eloi.get_by_role("link", name="Generate plan").click()
+    expect(eloi.get_by_text("This plan is overloaded")).to_be_visible(timeout=15_000)
+    expect(eloi.get_by_text("Gisela: 15 min over on Mon, Tue and Wed, 45 min in total").first).to_be_visible()
+    shot(eloi, "3-overloaded")
+    gisela.goto(f"{BASE}/week/plan")                                # members see it before it's confirmed
+    expect(gisela.get_by_text("an admin of the household will confirm it")).to_be_visible()
+    expect(gisela.get_by_role("button", name="Confirm anyway")).to_have_count(0)
+    eloi.get_by_role("button", name="Confirm anyway").click()
+    eloi.get_by_role("dialog").get_by_role("button", name="Confirm anyway").click()
+    expect(eloi.get_by_text("Plan confirmed on")).to_be_visible()
+    step("overloaded plan shown with who is over and when; confirmed anyway")
+
+    # --- running the week: each ticks only their own tasks
+    eloi.goto(f"{BASE}/week")
+    expect(eloi.get_by_text("Your week")).to_be_visible()
+    eloi.get_by_role("checkbox").first.check()
+    expect(eloi.get_by_text("done by you")).to_have_count(1)
+    gisela.goto(f"{BASE}/week")
+    gisela_tasks = gisela.get_by_role("checkbox")
+    expect(gisela_tasks.first).to_be_visible()
+    gisela_tasks.first.check()
+    expect(gisela.get_by_text("done by you")).to_have_count(1)
+    shot(gisela, "4-my-tasks")
+    step("Eloi and Gisela each ticked one of their own tasks")
+
+    # --- close the week (admin), results for both
+    eloi.goto(f"{BASE}/week/plan")
+    expect(eloi.get_by_text("Done so far")).to_be_visible()
+    expect(gisela.get_by_role("button", name="Close week")).to_have_count(0)
+    eloi.get_by_role("button", name="Close week").click()
+    expect(eloi.get_by_role("dialog").get_by_text("still unticked")).to_be_visible()
+    eloi.get_by_role("dialog").get_by_role("button", name="Close week").click()
+    expect(eloi).to_have_url(re.compile(r"/weeks/\d+/results$"))
+    expect(eloi.get_by_text("Missed tasks")).to_be_visible()
+    expect(eloi.get_by_text("Overloaded")).to_be_visible()
+    shot(eloi, "5-results")
+    gisela.goto(f"{BASE}/week")
+    gisela.get_by_role("link", name="See its results").click()
+    expect(gisela.get_by_text("Missed tasks")).to_be_visible()
+    step("week closed; both read the results")
+
+    browser.close()
+
+if problems:
+    print("\n".join(problems))
+    sys.exit(1)
+print("scenario passed: no console errors")

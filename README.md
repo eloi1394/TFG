@@ -3,11 +3,25 @@
 A web application that gives a household a weekly plan of its chores, split the way its members agreed.
 Final degree project (TFG), UOC.
 
+This file is for developers: how to run, test and find your way in the code.
+
+## Structure
+
 | Folder | What it is |
 |---|---|
-| `backend/` | FastAPI API, SQLAlchemy models, Alembic migrations, tests |
-| `frontend/` | Vue 3 + Vuetify application |
+| `backend/app/routers/` | FastAPI endpoints: `households.py`, `weeks.py` (week, availability, plan, confirm, tick, close, results), `tasks.py` |
+| `backend/app/services/` | The rules: one module per area (households, weeks, availability, tasks, planning, running). Routers only call these |
+| `backend/app/solver/` | The CP-SAT planner. Plain Python data in and out (`data.py`), no FastAPI or SQLAlchemy imports |
+| `backend/app/models.py`, `schemas.py` | SQLAlchemy tables, and the request / response shapes of the API |
+| `backend/app/errors.py` | Errors the API returns as `{"detail": CODE}`: 403 forbidden, 404 not found, 409 rule broken |
+| `backend/migrations/` | Alembic migrations |
+| `backend/tests/` | pytest tests (see below) |
+| `frontend/src/` | Vue 3 + Vuetify app: `views/` (one per screen), `components/`, `stores/` (Pinia), `api.js`, `router.js` |
+| `e2e/` | Browser scenario: two people run a whole week in Chrome |
 | `spikes/` | Throwaway experiments: CP-SAT spike, worked examples, browser test of the prototype |
+
+The backend serves the built frontend (`frontend/dist/`) and the API under `/api` from the same port, so the
+login cookie works without CORS.
 
 ## Run the app
 
@@ -15,10 +29,13 @@ From this folder, the first time:
 
 ```
 python -m venv .venv
-.venv/Scripts/python -m pip install -r backend/requirements.txt
+.venv/Scripts/python -m pip install -r backend/requirements.lock
 cd frontend && npm install && npm run build && cd ..
 cd backend && ../.venv/Scripts/alembic upgrade head
 ```
+
+`backend/requirements.txt` lists the direct dependencies; `backend/requirements.lock` pins every package to the
+version the tests passed with.
 
 Then, from `backend/`:
 
@@ -30,9 +47,60 @@ App: http://127.0.0.1:8000 · API docs: http://127.0.0.1:8000/api/docs
 
 For frontend work with live reload, also run `npm run dev` in `frontend/` and open http://localhost:5173.
 
+## API overview
+
+All under `/api`. Everything except login and sign-up needs the login cookie; another household's data answers
+404, as if it didn't exist.
+
+| Area | Endpoints | Who |
+|---|---|---|
+| Account | `POST /auth/register`, `POST /auth/cookie/login`, `POST /auth/cookie/logout`, `GET/PATCH /users/me` | anyone / self |
+| Household | `GET /households/me`, `POST /households`, `POST /households/join` | members |
+| | `PATCH /households/me/members/{user_id}` (role), `PUT /households/me/split` | admins |
+| Weeks | `GET /weeks`, `GET /weeks/current`, `GET /weeks/{id}`, `GET /weeks/{id}/setup` | members |
+| | `POST /weeks` (start the next week) | admins |
+| Free time | `GET/PUT /weeks/{id}/availability/me` | each member, own only |
+| Tasks | `GET /weeks/{id}/tasks` | members |
+| | `POST /weeks/{id}/tasks`, `PUT/DELETE /weeks/{id}/tasks/{task_id}` | admins, draft week |
+| Plan | `GET /weeks/{id}/plan` | members |
+| | `POST /weeks/{id}/plan` (generate), `POST /weeks/{id}/confirm` | admins, draft week |
+| Running | `PUT /weeks/{id}/assignments/{assignment_id}` (tick) | the assigned member, confirmed week |
+| | `POST /weeks/{id}/close` | admins, confirmed week |
+| | `GET /weeks/{id}/results` | members |
+
+A week goes draft → confirmed → closed. Any change to a draft week discards its plan; a confirmed week only
+changes by ticking; a closed week never changes.
+
 ## Tests
 
-From `backend/`: `../.venv/Scripts/python -m pytest`
+From `backend/`: `../.venv/Scripts/python -m pytest` (about 180 tests, a few minutes; the solver runs with 2
+workers in tests, `TFG_SOLVER_WORKERS`).
+
+| File | What it checks |
+|---|---|
+| `test_solver_rules.py`, `test_solver_worked_examples.py` | The planner on its own: shares, overload, infeasibility, the CA2 worked examples |
+| `test_foundations.py`, `test_auth_household.py`, `test_household_settings.py`, `test_weeks_availability.py`, `test_tasks.py` | Each API area |
+| `test_planning.py`, `test_confirm.py`, `test_running.py` | Generate, confirm, tick, close, results |
+| `test_rules.py` | The rules of CA2 section 2.3.4, one test each |
+| `test_permissions.py` | Every endpoint against: not logged in, no household, non-admin, another household. Fails if a new endpoint isn't added to the sweep |
+
+### Browser scenario
+
+`e2e/week_scenario.py` runs one week in Chrome with two people: sign-up, household, split, tasks, free time, an
+impossible plan and its quick fix, an overloaded plan confirmed anyway, ticking, closing, results. It fails on
+any browser console error. It needs Chrome installed and Playwright (`pip install -r e2e/requirements.txt`).
+Run it against a throwaway database, never `dev.db`:
+
+```
+cd backend
+set TFG_DATABASE_URL=sqlite+aiosqlite:///scenario.db
+../.venv/Scripts/alembic upgrade head
+../.venv/Scripts/python -m uvicorn app.main:app --port 8001
+# in another terminal, from this folder:
+.venv/Scripts/python e2e/week_scenario.py http://127.0.0.1:8001
+```
+
+Screenshots of each step go to `e2e/out/` (not in git).
 
 ## Spikes
 
@@ -51,3 +119,4 @@ Override them with environment variables. A real deployment must set at least `T
 | `TFG_SECRET` | development-only value | Signs the login tokens. Must be long and random in production |
 | `TFG_COOKIE_SECURE` | `false` | Set to `true` when served over HTTPS |
 | `TFG_DATABASE_URL` | SQLite file `backend/dev.db` | Database connection |
+| `TFG_SOLVER_WORKERS` | `8` | CP-SAT search workers |
