@@ -1,0 +1,18 @@
+# Try the app:            docker compose up --build        then open http://localhost:8000
+# Reset the demo data:    docker compose exec app python scripts/seed_demo.py --reset
+# Delete everything:      docker compose down -v
+services:
+  app:
+    build: .
+    image: equity-tasks
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/data            # the SQLite database survives restarts
+    environment:
+      # fine for a local demo; any real deployment must set its own long random value (and HTTPS)
+      TFG_SECRET: ${TFG_SECRET:-local-demo-secret-not-for-real-use-0123456789}
+      TFG_COOKIE_SECURE: "false"
+
+volumes:
+  data:
