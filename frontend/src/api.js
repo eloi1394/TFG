@@ -55,6 +55,9 @@ export const api = {
   generatePlan: (weekId) => request(`/weeks/${weekId}/plan`, { method: 'POST' }),
   confirmPlan: (weekId, acceptOverload = false) =>
     postJson(`/weeks/${weekId}/confirm`, { accept_overload: acceptOverload }),
+  tick: (weekId, assignmentId, done) => sendJson('PUT', `/weeks/${weekId}/assignments/${assignmentId}`, { done }),
+  closeWeek: (weekId) => request(`/weeks/${weekId}/close`, { method: 'POST' }),
+  results: (weekId) => request(`/weeks/${weekId}/results`),
   weekSetup: (id) => request(`/weeks/${id}/setup`),
   myAvailability: (id) => request(`/weeks/${id}/availability/me`),
   saveMyAvailability: (id, freeMin) => sendJson('PUT', `/weeks/${id}/availability/me`, { free_min: freeMin }),
@@ -78,6 +81,8 @@ const MESSAGES = {
   NO_TASKS: "Add the week's tasks before generating the plan.",
   NO_PLAN_TO_CONFIRM: 'There is no plan to confirm. Generate the plan first.',
   OVERLOAD_NOT_ACCEPTED: 'This plan is overloaded. Use "Confirm anyway" if the household accepts it.',
+  NOT_YOUR_TASK: 'You can only tick your own tasks.',
+  ASSIGNMENT_NOT_FOUND: 'That task is not part of this week. Reload the page.',
   TASK_NOT_FOUND: 'That task no longer exists. Reload the page.',
   PINNED_MEMBER_NOT_IN_WEEK: 'That person is not part of this week, so the task can not be pinned to them.',
   WEEK_NOT_FOUND: 'That week does not exist.',

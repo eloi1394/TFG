@@ -160,6 +160,7 @@ class PlanMember(BaseModel):
 
 
 class PlanAssignment(BaseModel):
+    id: int | None                   # the saved assignment (to tick it); None only in an unsaved result
     task_id: int
     task_name: str
     duration_min: int
@@ -167,6 +168,7 @@ class PlanAssignment(BaseModel):
     display_name: str
     weekday: int                     # 0 = Monday
     done: bool
+    done_at: datetime | None
 
 
 class PlanProblem(BaseModel):
@@ -190,3 +192,53 @@ class PlanRead(BaseModel):
     members: list[PlanMember]
     assignments: list[PlanAssignment]
     problems: list[PlanProblem]
+
+
+class TickUpdate(BaseModel):
+    done: bool
+
+
+class TickRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    done: bool
+    done_at: datetime | None
+
+
+class ResultMember(BaseModel):
+    user_id: uuid.UUID
+    display_name: str
+    share_pct: int
+    tasks_planned: int
+    tasks_done: int
+    completion_pct: float | None     # tasks done / tasks planned; None if they had no tasks
+    planned_min: int
+    done_min: int
+    done_pct: float | None           # their % of all the minutes done; None if nothing was done
+    drift_pct: float | None          # done_pct - share_pct (percentage points)
+    within_tolerance: bool           # |drift| <= the week's tolerance
+
+
+class MissedTask(BaseModel):
+    assignment_id: int
+    task_name: str
+    duration_min: int
+    weekday: int
+    user_id: uuid.UUID
+    display_name: str
+
+
+class WeekResults(BaseModel):
+    """US25 / S13, calculated (CA2 section 2.3.5). For a confirmed week: the results so far, "missed" = not done yet."""
+    week_id: int
+    status: WeekStatus
+    tolerance_pct: int
+    overloaded: bool
+    tasks_planned: int
+    tasks_done: int
+    completion_pct: float | None
+    planned_min: int
+    done_min: int
+    members: list[ResultMember]
+    missed: list[MissedTask]

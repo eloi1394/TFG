@@ -22,7 +22,7 @@ async def test_admin_confirms_a_feasible_plan():
     assert (await bo.get("/api/weeks/current")).json()["status"] == "confirmed"
     # the confirmed plan is the generated one, for every member
     read_back = (await bo.get(f"{base}/plan")).json()
-    assert read_back["status"] == "optimal" and read_back["assignments"] == plan["assignments"]
+    assert read_back["status"] == plan["status"] and read_back["assignments"] == plan["assignments"]
     _, rows = await saved_assignments(week_id)
     assert len(rows) == 16
 

@@ -5,19 +5,25 @@ import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import { formatDate } from '@/format'
+import MyTasks from '@/components/MyTasks.vue'
 
 // "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
-// S9 once the plan is confirmed. The plan itself (S5-S8) is PlanView.
+// S9 + S10 My tasks once the plan is confirmed. The plan itself (S5-S8, S11) is PlanView.
 const session = useSessionStore()
 const week = useWeekStore()
 const router = useRouter()
 const busy = ref(false)
 const actionError = ref('')
 const hasPreviousWeek = ref(false)
+const lastClosed = ref(null) // S13: the results of the week just closed
 
 onMounted(async () => {
   await week.refresh()
-  if (!week.current && session.isAdmin) hasPreviousWeek.value = (await api.weeks()).length > 0
+  if (!week.current) {
+    const weeks = await api.weeks()
+    hasPreviousWeek.value = weeks.length > 0
+    lastClosed.value = weeks.find((w) => w.status === 'closed') ?? null
+  }
 })
 
 const generatedFormat = { weekday: 'short', day: 'numeric', month: 'short' }
@@ -60,9 +66,17 @@ async function start(copyTasks, thenEditTasks) {
   <v-alert v-else-if="week.error" type="error" variant="tonal">{{ errorMessage(week.error) }}</v-alert>
 
   <!-- S1: no open week -->
-  <v-card v-else-if="!week.current" class="pa-5" elevation="1">
+  <template v-else-if="!week.current">
+  <v-card v-if="lastClosed" class="pa-5 mb-4" elevation="1">
+    <h2 class="text-title-medium mb-1">Last week</h2>
+    <p class="text-body-medium mb-3">The week of {{ formatDate(lastClosed.start_date) }} is closed.</p>
+    <v-btn :to="{ name: 'results', params: { id: lastClosed.id } }" variant="tonal" prepend-icon="mdi-chart-bar">
+      See its results
+    </v-btn>
+  </v-card>
+  <v-card class="pa-5" elevation="1">
     <h1 class="text-title-large mb-2">This week</h1>
-    <p class="mb-4">No week has been started yet.</p>
+    <p class="mb-4">{{ lastClosed ? "The next week hasn't been started yet." : "No week has been started yet." }}</p>
     <template v-if="session.isAdmin">
       <p class="text-body-medium text-medium-emphasis mb-4">
         Starting the week lets everyone enter their free time, and you add the week's tasks. It starts on the coming
@@ -84,6 +98,7 @@ async function start(copyTasks, thenEditTasks) {
     <p v-else class="text-body-medium text-medium-emphasis">An admin of the household will start the week.</p>
     <v-alert v-if="actionError" type="error" variant="tonal" class="mt-3" role="alert">{{ actionError }}</v-alert>
   </v-card>
+  </template>
 
   <!-- S2: week being prepared -->
   <template v-else-if="week.current.status === 'draft' && setup">
@@ -190,15 +205,19 @@ async function start(copyTasks, thenEditTasks) {
     </v-row>
   </template>
 
-  <!-- S9 confirmed week (my tasks and ticking come in block 6) -->
-  <v-card v-else class="pa-5" elevation="1">
-    <div class="d-flex align-center flex-wrap ga-2 mb-1">
-      <h1 class="text-title-large">Week of {{ startDate }}</h1>
-      <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
-    </div>
-    <v-alert type="success" variant="tonal" class="my-3" role="status">
-      <span class="text-high-emphasis">Plan confirmed on {{ formatDate(week.current.confirmed_at, generatedFormat) }}.</span>
-    </v-alert>
-    <v-btn :to="{ name: 'plan' }" color="primary" prepend-icon="mdi-calendar-check">See the plan</v-btn>
-  </v-card>
+  <!-- S9 confirmed week, then S10 My tasks -->
+  <template v-else>
+    <v-card class="pa-5 mb-4" elevation="1">
+      <div class="d-flex align-center flex-wrap ga-2 mb-1">
+        <h1 class="text-title-large">Week of {{ startDate }}</h1>
+        <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
+        <v-spacer />
+        <v-btn :to="{ name: 'plan' }" variant="tonal" prepend-icon="mdi-account-group-outline">Household week</v-btn>
+      </div>
+      <p class="text-body-medium text-medium-emphasis">
+        Plan confirmed on {{ formatDate(week.current.confirmed_at, generatedFormat) }}. Tick your tasks as you do them.
+      </p>
+    </v-card>
+    <MyTasks />
+  </template>
 </template>

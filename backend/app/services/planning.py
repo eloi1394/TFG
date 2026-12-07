@@ -93,6 +93,8 @@ async def generate(session: AsyncSession, week: Week) -> dict:
         week.plan_generated_at = datetime.now(UTC)
     week.solve_ms = result.solve_ms  # kept for the evaluation (O2), also when no plan was found
     await session.commit()
+    if result.has_plan:
+        return await plan_view(session, week)  # as saved, with the assignment ids (ticking, block 6)
     return view(data, result)
 
 
@@ -107,7 +109,7 @@ async def plan_view(session: AsyncSession, week: Week) -> dict:
     planned = [PlannedAssignment(data.occurrence_of[a.task_id, a.weekday], a.user_id, a.weekday)
                for a in saved if (a.task_id, a.weekday) in data.occurrence_of]
     result = summarize(data.plan_input, planned, FROM_DB_STATUS[week.solver_status], week.solve_ms or 0)
-    return view(data, result, done={(a.task_id, a.weekday): a.done for a in saved})
+    return view(data, result, saved={(a.task_id, a.weekday): a for a in saved})
 
 
 async def confirm(session: AsyncSession, week: Week, accept_overload: bool) -> Week:
@@ -140,7 +142,8 @@ def problem_message(data: WeekData, problem: Problem) -> str:
     return f"{task.name} ({short}): nobody is available on {long}"
 
 
-def view(data: WeekData, result: PlanResult | None, done: dict | None = None) -> dict:
+def view(data: WeekData, result: PlanResult | None, saved: dict | None = None) -> dict:
+    """`saved`: the saved assignment rows by (task, day), for their id and tick; empty for an unsaved result."""
     week, plan_input = data.week, data.plan_input
     total = sum(o.duration_min for o in plan_input.occurrences)
     members = []
@@ -160,10 +163,12 @@ def view(data: WeekData, result: PlanResult | None, done: dict | None = None) ->
     if result and result.has_plan:
         for a in result.assignments:
             task = data.tasks[plan_input.occurrences[a.occurrence].task_id]
+            row = (saved or {}).get((task.id, a.day))
             assignments.append({
+                "id": row.id if row else None,
                 "task_id": task.id, "task_name": task.name, "duration_min": task.duration_min,
                 "user_id": a.member_id, "display_name": data.names.get(a.member_id, "?"), "weekday": a.day,
-                "done": (done or {}).get((task.id, a.day), False),
+                "done": bool(row and row.done), "done_at": row.done_at if row else None,
             })
         assignments.sort(key=lambda a: (a["weekday"], a["display_name"], a["task_name"]))
     problems = [{

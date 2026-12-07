@@ -1,14 +1,14 @@
 """Week endpoints: list and start weeks, a week's setup status, each member's availability, and the plan:
-generate, read and confirm it (blocks 0, 2-5)."""
+generate, read and confirm it; ticking, closing and the results (blocks 0, 2-6)."""
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_async_session
 from app.deps import current_membership, require_admin
 from app.models import Membership
-from app.schemas import (AvailabilityRead, AvailabilityUpdate, PlanRead, WeekConfirm, WeekRead, WeekSetupRead,
-                         WeekStart)
-from app.services import availability, planning, tasks
+from app.schemas import (AvailabilityRead, AvailabilityUpdate, PlanRead, TickRead, TickUpdate, WeekConfirm, WeekRead,
+                         WeekResults, WeekSetupRead, WeekStart)
+from app.services import availability, planning, running, tasks
 from app.services import weeks as service
 
 router = APIRouter(prefix="/weeks", tags=["weeks"])
@@ -95,3 +95,29 @@ async def confirm_plan(week_id: int, body: WeekConfirm | None = None,
     After this the week's tasks, split, members and availability are frozen; only ticking changes it."""
     week = await service.get_household_week(session, me.household_id, week_id)
     return await planning.confirm(session, week, body.accept_overload if body else False)
+
+
+@router.put("/{week_id}/assignments/{assignment_id}", response_model=TickRead)
+async def tick_assignment(week_id: int, assignment_id: int, body: TickUpdate,
+                          session: AsyncSession = Depends(get_async_session),
+                          me: Membership = Depends(current_membership)):
+    """US23 (S10): tick or untick one of my own tasks. 403 NOT_YOUR_TASK (UC3 A1), 404 ASSIGNMENT_NOT_FOUND,
+    409 WEEK_NOT_CONFIRMED / WEEK_CLOSED."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await running.tick(session, week, assignment_id, me.user_id, body.done)
+
+
+@router.post("/{week_id}/close", response_model=WeekRead)
+async def close_week(week_id: int, session: AsyncSession = Depends(get_async_session),
+                     me: Membership = Depends(require_admin)):
+    """UC3 step 4 (S12). Admins only. Unticked tasks count as missed. 409 WEEK_NOT_CONFIRMED / WEEK_CLOSED."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await running.close(session, week)
+
+
+@router.get("/{week_id}/results", response_model=WeekResults)
+async def read_results(week_id: int, session: AsyncSession = Depends(get_async_session),
+                       me: Membership = Depends(current_membership)):
+    """US25 (S13): calculated, not stored. Confirmed (so far) or closed weeks; 409 WEEK_NOT_CONFIRMED for a draft."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await running.results(session, week)
