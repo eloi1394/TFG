@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
+import MemberList from '@/components/MemberList.vue'
 
 // Top bar and navigation are in AppShell.vue.
 const session = useSessionStore()
@@ -24,17 +25,7 @@ async function copyCode() {
     <v-col cols="12" md="7">
       <v-card class="pa-5 h-100" elevation="1">
         <h1 class="text-title-large mb-3">Members</h1>
-        <v-list lines="one" class="pa-0">
-          <v-list-item v-for="member in household.members" :key="member.user_id" class="px-0">
-            <template #prepend><v-icon icon="mdi-account-circle-outline" aria-hidden="true" /></template>
-            <v-list-item-title>{{ member.display_name }}</v-list-item-title>
-            <template #append>
-              <v-chip size="small" :color="member.role === 'admin' ? 'primary' : undefined" variant="tonal">
-                {{ member.role === 'admin' ? 'Admin' : 'Member' }}
-              </v-chip>
-            </template>
-          </v-list-item>
-        </v-list>
+        <MemberList :members="household.members" />
       </v-card>
     </v-col>
 

@@ -20,7 +20,7 @@ async def household_of(c, name="Home") -> int:
 
 
 async def add_week(household_id: int, status=DRAFT, start=date(2026, 11, 30)) -> int:
-    """Weeks can't be started through the API until block 2, so the tests insert them directly."""
+    """Insert a week directly, so a test can give it any status and start date."""
     async with async_session_maker() as session:
         week = Week(household_id=household_id, start_date=start, status=status, tolerance_pct=5)
         session.add(week)

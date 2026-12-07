@@ -39,7 +39,7 @@ const rows = computed(() => props.plan.members.map((m) => {
         <div class="meter-fill" :class="m.inside ? 'bg-success' : 'bg-warning'"
              :style="{ width: `${Math.min(m.pct, 100)}%` }" />
       </div>
-      <div class="text-body-small" :class="m.inside ? 'ok-text' : 'warn-text'">
+      <div class="text-body-small" :class="m.inside ? 'text-success' : 'text-warning'">
         <v-icon :icon="m.inside ? 'mdi-check-circle-outline' : 'mdi-alert-outline'" size="small" aria-hidden="true" />
         {{ m.note }}
       </div>
@@ -49,13 +49,6 @@ const rows = computed(() => props.plan.members.map((m) => {
 </template>
 
 <style scoped>
-/* darker than the theme's success / warning, for a 4.5:1 contrast on white (NF4) */
-.ok-text {
-  color: #2e7d32;
-}
-.warn-text {
-  color: #9a4a00;
-}
 .meter {
   position: relative;
   height: 12px;

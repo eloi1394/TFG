@@ -1,7 +1,7 @@
 """Household endpoints. Every endpoint works on the logged-in user's own household only (NF1)."""
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_async_session
@@ -45,24 +45,18 @@ async def read_my_household(session: AsyncSession = Depends(get_async_session),
 @router.post("", response_model=HouseholdRead, status_code=status.HTTP_201_CREATED)
 async def create_household(body: HouseholdCreate, session: AsyncSession = Depends(get_async_session),
                            user: User = Depends(current_active_user)):
+    """409 ALREADY_IN_HOUSEHOLD."""
     user_id = user.id  # read before any commit/rollback expires the object
-    try:
-        await service.create_household(session, user_id, body.name)
-    except service.AlreadyInHousehold:
-        raise HTTPException(status.HTTP_409_CONFLICT, "ALREADY_IN_HOUSEHOLD") from None
+    await service.create_household(session, user_id, body.name)
     return await my_household(session, user_id)
 
 
 @router.post("/join", response_model=HouseholdRead)
 async def join_household(body: HouseholdJoin, session: AsyncSession = Depends(get_async_session),
                          user: User = Depends(current_active_user)):
+    """409 ALREADY_IN_HOUSEHOLD, 404 INVALID_JOIN_CODE."""
     user_id = user.id  # read before any commit/rollback expires the object
-    try:
-        await service.join_household(session, user_id, body.code)
-    except service.AlreadyInHousehold:
-        raise HTTPException(status.HTTP_409_CONFLICT, "ALREADY_IN_HOUSEHOLD") from None
-    except service.InvalidJoinCode:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "INVALID_JOIN_CODE") from None
+    await service.join_household(session, user_id, body.code)
     return await my_household(session, user_id)
 
 

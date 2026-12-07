@@ -17,14 +17,6 @@ CODE_LENGTH = 8
 CODE_ATTEMPTS = 5
 
 
-class AlreadyInHousehold(Exception):
-    pass
-
-
-class InvalidJoinCode(Exception):
-    pass
-
-
 def generate_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
@@ -43,11 +35,12 @@ async def get_my_membership(session: AsyncSession, user_id: uuid.UUID) -> Member
 
 
 async def create_household(session: AsyncSession, user_id: uuid.UUID, name: str) -> None:
-    """Create a household with a new join code; its creator becomes the first admin."""
+    """Create a household with a new join code; its creator becomes the first admin.
+    409 ALREADY_IN_HOUSEHOLD."""
     if await _membership_of(session, user_id):
-        raise AlreadyInHousehold
+        raise RuleViolation("ALREADY_IN_HOUSEHOLD")
     for attempt in range(CODE_ATTEMPTS):
-        household = Household(name=name.strip(), join_code=generate_code())
+        household = Household(name=name, join_code=generate_code())
         household.memberships.append(Membership(user_id=user_id, role=Role.admin, share_pct=100))
         session.add(household)
         try:
@@ -56,18 +49,19 @@ async def create_household(session: AsyncSession, user_id: uuid.UUID, name: str)
         except IntegrityError:  # join_code collision, or the user joined a household concurrently
             await session.rollback()
             if await _membership_of(session, user_id):
-                raise AlreadyInHousehold from None
+                raise RuleViolation("ALREADY_IN_HOUSEHOLD") from None
             if attempt == CODE_ATTEMPTS - 1:
                 raise
 
 
 async def join_household(session: AsyncSession, user_id: uuid.UUID, code: str) -> None:
-    """Join as a plain member. The share starts at 0 until an admin sets the split."""
+    """Join as a plain member. The share starts at 0 until an admin sets the split.
+    409 ALREADY_IN_HOUSEHOLD, 404 INVALID_JOIN_CODE."""
     if await _membership_of(session, user_id):
-        raise AlreadyInHousehold
+        raise RuleViolation("ALREADY_IN_HOUSEHOLD")
     household = await session.scalar(select(Household).where(Household.join_code == code.strip().upper()))
     if household is None:
-        raise InvalidJoinCode
+        raise NotFound("INVALID_JOIN_CODE")
     session.add(Membership(household_id=household.id, user_id=user_id, role=Role.member, share_pct=0))
     try:
         await session.flush()
@@ -75,7 +69,7 @@ async def join_household(session: AsyncSession, user_id: uuid.UUID, code: str) -
         await session.commit()
     except IntegrityError:  # unique user_id: joined another household concurrently
         await session.rollback()
-        raise AlreadyInHousehold from None
+        raise RuleViolation("ALREADY_IN_HOUSEHOLD") from None
 
 
 async def set_role(session: AsyncSession, me: Membership, user_id: uuid.UUID, role: Role) -> None:

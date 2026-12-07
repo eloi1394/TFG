@@ -4,12 +4,13 @@ import { useRouter } from 'vue-router'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
+import { DAYS_LONG, dayDate, hours } from '@/format'
+import { asNumber, intRule } from '@/rules'
 
 // S3 My free time: the minutes I can spend on tasks each day of this week (US6, decisions 1 and 3).
 const week = useWeekStore()
 const router = useRouter()
 
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const minutes = ref([])
 const saved = ref(false)
 const prefilledFrom = ref(null)
@@ -33,23 +34,12 @@ onMounted(async () => {
 })
 
 const editable = computed(() => week.current?.status === 'draft')
-const dates = computed(() => {
-  if (!week.current) return []
-  const monday = new Date(`${week.current.start_date}T00:00:00`)
-  return DAY_NAMES.map((_, i) => {
-    const d = new Date(monday)
-    d.setDate(monday.getDate() + i)
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-  })
-})
-const asNumber = (v) => (v === '' || v === null ? NaN : Number(v))
-const rule = (v) => (Number.isInteger(asNumber(v)) && v >= 0 && v <= 1440) || 'From 0 to 1440 minutes'
+const dates = computed(() => (week.current ? DAYS_LONG.map((_, i) => dayDate(week.current.start_date, i)) : []))
+const rule = intRule(0, 1440, 'From 0 to 1440 minutes')
 const valid = computed(() => minutes.value.length === 7 && minutes.value.every((v) => rule(v) === true))
 const total = computed(() => minutes.value.reduce((sum, v) => sum + (asNumber(v) || 0), 0))
 const prefilledLabel = computed(() =>
-  prefilledFrom.value
-    ? new Date(`${prefilledFrom.value}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
-    : '')
+  prefilledFrom.value ? dayDate(prefilledFrom.value, 0, { day: 'numeric', month: 'long' }) : '')
 
 function setAvailable(day, available) {
   minutes.value[day] = available ? 60 : 0
@@ -93,7 +83,7 @@ async function save() {
       </v-alert>
 
       <v-form @submit.prevent="save">
-        <v-row v-for="(name, day) in DAY_NAMES" :key="name" dense align="center">
+        <v-row v-for="(name, day) in DAYS_LONG" :key="name" dense align="center">
           <v-col cols="12" sm="4">
             <span class="font-weight-medium">{{ name }}</span>
             <span class="text-medium-emphasis ml-2">{{ dates[day] }}</span>
@@ -111,7 +101,7 @@ async function save() {
         </v-row>
 
         <div class="d-flex align-center flex-wrap ga-3 mt-4">
-          <span aria-live="polite">Total: {{ Math.floor(total / 60) }} h {{ total % 60 }} min this week</span>
+          <span aria-live="polite">Total: {{ hours(total) }} this week</span>
           <v-spacer />
           <v-btn variant="text" :to="{ name: 'week' }">Back</v-btn>
           <v-btn v-if="editable" type="submit" color="primary" :disabled="!valid" :loading="busy">Save for this week</v-btn>

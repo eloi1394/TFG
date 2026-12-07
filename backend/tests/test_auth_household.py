@@ -82,6 +82,12 @@ async def test_partner_joins_with_the_code_as_member():
     assert len((await admin.get("/api/households/me")).json()["members"]) == 2
 
 
+async def test_household_name_is_trimmed_and_cannot_be_blank():
+    c = await signed_in("a@example.com")
+    assert (await c.post("/api/households", json={"name": "   "})).status_code == 422
+    assert (await create_household(c, "  Home  "))["name"] == "Home"
+
+
 async def test_wrong_code_is_rejected():
     c = await signed_in("a@example.com")
     response = await c.post("/api/households/join", json={"code": "NOPE1234"})

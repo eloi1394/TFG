@@ -5,6 +5,8 @@ import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
+import { DAYS, hours } from '@/format'
+import { intRule } from '@/rules'
 
 // S4 Tasks and S4b task editor (US8, US9). Admins edit while the week is a draft; members only see.
 const session = useSessionStore()
@@ -12,7 +14,6 @@ const week = useWeekStore()
 const route = useRoute()
 const router = useRouter()
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const tasks = ref([])
 const loading = ref(true)
 const error = ref('')
@@ -41,7 +42,6 @@ const canEdit = computed(() => session.isAdmin && week.current?.status === 'draf
 const members = computed(() => week.setup?.members ?? [])
 const nameOf = (userId) => members.value.find((m) => m.user_id === userId)?.display_name ?? 'someone'
 const totalMin = computed(() => tasks.value.reduce((sum, t) => sum + t.minutes_per_week, 0))
-const hours = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ''}`.trim() : `${min} min`)
 
 function when(task) {
   const days = task.days.length === 7 ? 'any day' : task.days.map((d) => DAYS[d]).join(', ')
@@ -77,7 +77,7 @@ function openEdit(task) {
 }
 
 const nameRule = (v) => (!!v?.trim() && v.trim().length <= 60) || 'From 1 to 60 characters'
-const durationRule = (v) => (Number.isInteger(Number(v)) && v >= 1 && v <= 1440) || 'From 1 to 1440 minutes'
+const durationRule = intRule(1, 1440, 'From 1 to 1440 minutes')
 const daysValid = computed(() => draft.value.days.length > 0)
 const pinOptions = computed(() => [{ title: 'Nobody: the planner decides', value: null },
   ...members.value.map((m) => ({ title: m.display_name, value: m.user_id }))])

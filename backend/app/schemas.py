@@ -4,9 +4,19 @@ from datetime import date, datetime
 from typing import Annotated
 
 from fastapi_users import schemas
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from app.models import Frequency, Role, SolverStatus, WeekStatus
+
+
+def _strip_not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("can't be blank")
+    return value.strip()
+
+
+Name = Annotated[str, Field(min_length=1, max_length=60), AfterValidator(_strip_not_blank)]
+"""A household or task name: 1-60 characters, stored without surrounding spaces, never only spaces."""
 
 
 class UserRead(schemas.BaseUser[uuid.UUID]):
@@ -22,7 +32,7 @@ class UserUpdate(schemas.BaseUserUpdate):
 
 
 class HouseholdCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
+    name: Name
 
 
 class HouseholdJoin(BaseModel):
@@ -113,18 +123,11 @@ class WeekStart(BaseModel):
 class TaskWrite(BaseModel):
     """Create or replace a task. `days`: allowed weekdays, 0 = Monday. `once` = one occurrence on one of
     them (the planner picks), `each_day` = one occurrence on every one of them."""
-    name: str = Field(min_length=1, max_length=60)
+    name: Name
     duration_min: int = Field(ge=1, le=1440)
     frequency: Frequency
     days: list[Annotated[int, Field(ge=0, le=6)]] = Field(min_length=1, max_length=7)
     pinned_user_id: uuid.UUID | None = None
-
-    @field_validator("name")
-    @classmethod
-    def name_not_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("name can't be blank")
-        return value.strip()
 
     @field_validator("days")
     @classmethod

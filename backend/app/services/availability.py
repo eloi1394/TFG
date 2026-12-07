@@ -9,11 +9,11 @@ import uuid
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.days import DAYS
 from app.errors import Forbidden
 from app.models import Availability, Week, WeekMember
+from app.schemas import AvailabilityRead
 from app.services.weeks import discard_plan, require_draft
-
-DAYS = 7
 
 
 async def _saved(session: AsyncSession, week_id: int, user_id: uuid.UUID) -> list[int] | None:
@@ -23,20 +23,20 @@ async def _saved(session: AsyncSession, week_id: int, user_id: uuid.UUID) -> lis
     return [r.free_min for r in rows] if len(rows) == DAYS else None
 
 
-async def get_my_availability(session: AsyncSession, week: Week, user_id: uuid.UUID) -> dict:
+async def get_my_availability(session: AsyncSession, week: Week, user_id: uuid.UUID) -> AvailabilityRead:
     """This week's free minutes if saved; otherwise the member's most recent earlier week, as a suggestion."""
     saved = await _saved(session, week.id, user_id)
     if saved is not None:
-        return {"free_min": saved, "saved": True, "prefilled_from": None}
+        return AvailabilityRead(free_min=saved, saved=True, prefilled_from=None)
     earlier = (await session.scalars(
         select(Week).join(Availability, Availability.week_id == Week.id)
         .where(Week.household_id == week.household_id, Week.start_date < week.start_date,
                Availability.user_id == user_id)
         .order_by(Week.start_date.desc()).limit(1))).first()
     if earlier is not None:
-        return {"free_min": await _saved(session, earlier.id, user_id), "saved": False,
-                "prefilled_from": earlier.start_date}
-    return {"free_min": [0] * DAYS, "saved": False, "prefilled_from": None}
+        return AvailabilityRead(free_min=await _saved(session, earlier.id, user_id), saved=False,
+                                prefilled_from=earlier.start_date)
+    return AvailabilityRead(free_min=[0] * DAYS, saved=False, prefilled_from=None)
 
 
 async def set_my_availability(session: AsyncSession, week: Week, user_id: uuid.UUID, free_min: list[int]) -> None:
