@@ -1,0 +1,2 @@
+# browser scenario only (week_scenario.py); it drives the installed Chrome, so no browser download is needed
+playwright==1.65.3

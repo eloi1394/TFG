@@ -14,7 +14,8 @@ const vuetify = createVuetify({
   directives,
   theme: {
     defaultTheme: 'light',
-    themes: { light: { colors: { primary: '#1F4E79', secondary: '#4C7A5A' } } },
+    // success and warning darker than Vuetify's defaults (#4CAF50, #FB8C00): 4.5:1 as text on white (NF4)
+    themes: { light: { colors: { primary: '#1F4E79', secondary: '#4C7A5A', success: '#2E7D32', warning: '#9A4A00' } } },
   },
 })
 

@@ -206,7 +206,7 @@ async function start(copyTasks, thenEditTasks) {
   </template>
 
   <!-- S9 confirmed week, then S10 My tasks -->
-  <template v-else>
+  <template v-else-if="week.current.status === 'confirmed'">
     <v-card class="pa-5 mb-4" elevation="1">
       <div class="d-flex align-center flex-wrap ga-2 mb-1">
         <h1 class="text-title-large">Week of {{ startDate }}</h1>
@@ -220,4 +220,7 @@ async function start(copyTasks, thenEditTasks) {
     </v-card>
     <MyTasks />
   </template>
+
+  <!-- a draft week whose setup is still loading -->
+  <v-progress-linear v-else indeterminate aria-label="Loading the week" />
 </template>

@@ -8,6 +8,7 @@ export const hours = (min) =>
 
 // "Monday 30 November" from an ISO date ("2026-11-30") or date-time.
 export function formatDate(iso, options = { weekday: 'long', day: 'numeric', month: 'long' }) {
+  if (!iso) return ''
   const date = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
   return date.toLocaleDateString(undefined, options)
 }
