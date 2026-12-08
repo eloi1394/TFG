@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
-import { formatDate } from '@/format'
+import { formatDate, hours } from '@/format'
 import MyTasks from '@/components/MyTasks.vue'
 
 // "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
@@ -32,7 +32,6 @@ const startDate = computed(() =>
   week.current ? formatDate(week.current.start_date, { weekday: 'long', day: 'numeric', month: 'long' }) : '')
 const setup = computed(() => week.setup)
 const mine = computed(() => setup.value?.members.find((m) => m.user_id === session.user.id))
-const hours = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ''}`.trim() : `${min} min`)
 
 // Why "Generate plan" isn't available yet, in the order the household would fix them.
 const blockers = computed(() => {

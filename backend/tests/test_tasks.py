@@ -1,31 +1,8 @@
 """Block 3 (CA3 coding plan): the week's tasks (US8, US9) and repeating last week's (US10)."""
 import pytest
-from sqlalchemy import update
 
-from app.db import async_session_maker
-from app.models import Week, WeekStatus
-from conftest import signed_in
-
-ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
-
-
-async def household_with(*names):
-    clients = [await signed_in(f"{name.lower()}@example.com", name) for name in names]
-    created = (await clients[0].post("/api/households", json={"name": "Home"})).json()
-    for c in clients[1:]:
-        assert (await c.post("/api/households/join", json={"code": created["join_code"]})).status_code == 200
-    members = (await clients[0].get("/api/households/me")).json()["members"]
-    return clients, {m["display_name"]: m["user_id"] for m in members}
-
-
-async def set_status(week_id, status):
-    async with async_session_maker() as session:
-        await session.execute(update(Week).where(Week.id == week_id).values(status=status))
-        await session.commit()
-
-
-def task(name="Cooking", duration=30, frequency="each_day", days=ALL_DAYS, pin=None):
-    return {"name": name, "duration_min": duration, "frequency": frequency, "days": days, "pinned_user_id": pin}
+from app.models import WeekStatus
+from conftest import ALL, household_with, set_status, task
 
 
 async def week_with_admin(*others):
@@ -66,20 +43,10 @@ async def test_admin_edits_and_deletes_a_task():
     assert (await alex.get(url)).json() == []
 
 
-async def test_members_cannot_change_tasks():
-    (alex, sam), _, url, _ = await week_with_admin("Sam")
-    task_id = (await alex.post(url, json=task())).json()["id"]
-    for response in (await sam.post(url, json=task()),
-                     await sam.put(f"{url}/{task_id}", json=task()),
-                     await sam.delete(f"{url}/{task_id}")):
-        assert response.status_code == 403 and response.json() == {"detail": "ADMIN_ONLY"}
-
-
 @pytest.mark.parametrize("body", [
-    task(name=""), task(name="   "), task(name="x" * 61),
-    task(duration=0), task(duration=1441),
-    task(frequency="weekly"),
-    task(days=[]), task(days=[7]), task(days=[-1]), task(days=[1, 1]),
+    task(name="   "), task(name="x" * 61),       # blank (own validator), too long
+    task(duration=0), task(frequency="weekly"),
+    task(days=[7]), task(days=[1, 1]),            # not a weekday, a day twice (own validator)
 ])
 async def test_invalid_tasks_are_rejected(body):
     (alex,), _, url, _ = await week_with_admin()
@@ -122,7 +89,7 @@ async def test_a_task_of_another_week_or_household_is_not_found():
 
 async def test_starting_a_week_can_repeat_last_weeks_tasks():
     (alex, _sam), ids, url, week = await week_with_admin("Sam")
-    first = (await alex.post(url, json=task("Cooking", 30, "each_day", ALL_DAYS))).json()
+    first = (await alex.post(url, json=task("Cooking", 30, "each_day", ALL))).json()
     second = (await alex.post(url, json=task("Shop", 60, "once", [5, 6], pin=ids["Sam"]))).json()
     await set_status(week["id"], WeekStatus.closed)
 

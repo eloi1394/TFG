@@ -8,16 +8,10 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.days import days_to_mask
 from app.errors import NotFound, RuleViolation
 from app.models import Frequency, Task, Week, WeekMember
-from app.services.weeks import days_in_mask, discard_plan, require_draft
-
-
-def days_to_mask(days: list[int]) -> int:
-    mask = 0
-    for d in days:
-        mask |= 1 << d
-    return mask
+from app.services.weeks import discard_plan, require_draft
 
 
 async def list_tasks(session: AsyncSession, week: Week) -> list[Task]:
@@ -38,7 +32,7 @@ async def _check_pin(session: AsyncSession, week: Week, pinned_user_id: uuid.UUI
 
 def _apply(task: Task, name: str, duration_min: int, frequency: Frequency, days: list[int],
            pinned_user_id: uuid.UUID | None) -> None:
-    task.name = name.strip()
+    task.name = name  # already stripped by the schema
     task.duration_min = duration_min
     task.frequency = frequency
     task.days_mask = days_to_mask(days)
@@ -89,7 +83,3 @@ async def copy_tasks_from_previous_week(session: AsyncSession, week: Week) -> in
                          days_mask=t.days_mask, copied_from_id=t.id,
                          pinned_user_id=t.pinned_user_id if t.pinned_user_id in in_week else None))
     return len(originals)
-
-
-def task_days(task: Task) -> list[int]:
-    return days_in_mask(task.days_mask)

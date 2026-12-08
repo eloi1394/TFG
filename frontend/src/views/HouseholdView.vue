@@ -4,6 +4,8 @@ import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
 import { errorMessage } from '@/api'
+import { asNumber, intRule } from '@/rules'
+import MemberList from '@/components/MemberList.vue'
 
 // Household page (US4, US7): members and roles, and the agreed split. Admins edit, members only see.
 const session = useSessionStore()
@@ -12,7 +14,6 @@ onMounted(() => week.load())
 const household = computed(() => session.household)
 const members = computed(() => household.value.members)
 const adminCount = computed(() => members.value.filter((m) => m.role === 'admin').length)
-const isMe = (member) => member.user_id === session.user.id
 
 // --- roles ---
 const roleBusy = ref(null)
@@ -43,10 +44,9 @@ function resetSplit() {
 }
 watch(household, resetSplit, { immediate: true })
 
-const asNumber = (value) => (value === '' || value === null ? NaN : Number(value))
 const total = computed(() => members.value.reduce((sum, m) => sum + (asNumber(shares.value[m.user_id]) || 0), 0))
-const shareRule = (value) => (Number.isInteger(asNumber(value)) && value >= 0 && value <= 100) || 'From 0 to 100'
-const toleranceRule = (value) => (Number.isInteger(asNumber(value)) && value >= 0 && value <= 50) || 'From 0 to 50'
+const shareRule = intRule(0, 100)
+const toleranceRule = intRule(0, 50)
 const splitValid = computed(() =>
   total.value === 100 &&
   members.value.every((m) => shareRule(shares.value[m.user_id]) === true) &&
@@ -82,26 +82,17 @@ async function saveSplit() {
     <v-col cols="12">
       <v-card class="pa-5" elevation="1">
         <h1 class="text-title-large mb-3">Members</h1>
-        <v-list lines="one" class="pa-0">
-          <v-list-item v-for="member in members" :key="member.user_id" class="px-0">
-            <template #prepend><v-icon icon="mdi-account-circle-outline" aria-hidden="true" /></template>
-            <v-list-item-title>
-              {{ member.display_name }}<span v-if="isMe(member)" class="text-medium-emphasis"> (you)</span>
-            </v-list-item-title>
-            <template #append>
-              <v-chip size="small" :color="member.role === 'admin' ? 'primary' : undefined" variant="tonal">
-                {{ member.role === 'admin' ? 'Admin' : 'Member' }}
-              </v-chip>
-              <v-btn v-if="session.isAdmin" class="ml-2" size="small" variant="text"
-                     :loading="roleBusy === member.user_id"
-                     :disabled="member.role === 'admin' && adminCount === 1"
-                     :aria-label="`${member.role === 'admin' ? 'Remove admin role from' : 'Make admin'} ${member.display_name}`"
-                     @click="toggleAdmin(member)">
-                {{ member.role === 'admin' ? 'Remove admin' : 'Make admin' }}
-              </v-btn>
-            </template>
-          </v-list-item>
-        </v-list>
+        <MemberList :members="members" mark-me>
+          <template #actions="{ member }">
+            <v-btn v-if="session.isAdmin" class="ml-2" size="small" variant="text"
+                   :loading="roleBusy === member.user_id"
+                   :disabled="member.role === 'admin' && adminCount === 1"
+                   :aria-label="`${member.role === 'admin' ? 'Remove admin role from' : 'Make admin'} ${member.display_name}`"
+                   @click="toggleAdmin(member)">
+              {{ member.role === 'admin' ? 'Remove admin' : 'Make admin' }}
+            </v-btn>
+          </template>
+        </MemberList>
         <p v-if="session.isAdmin && adminCount === 1" class="text-body-small text-medium-emphasis mt-2">
           The household needs at least one admin: make someone else admin before removing your own role.
         </p>

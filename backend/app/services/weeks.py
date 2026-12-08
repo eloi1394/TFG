@@ -17,9 +17,11 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.days import task_minutes
 from app.errors import NotFound, RuleViolation
-from app.models import (Assignment, Availability, Frequency, Household, Membership, Task, User, Week, WeekMember,
-                        WeekStatus)
+from app.models import Assignment, Household, Membership, Task, Week, WeekMember, WeekStatus
+from app.schemas import WeekMemberSetup, WeekRead, WeekSetupRead
+from app.services.week_data import load_week_data
 
 TRANSITIONS: dict[WeekStatus, set[WeekStatus]] = {
     WeekStatus.draft: {WeekStatus.confirmed},
@@ -76,8 +78,6 @@ def move_to(week: Week, status: WeekStatus) -> None:
     week.status = status
 
 
-
-
 async def discard_plan(session: AsyncSession, week: Week) -> None:
     """Decision 5: a generated plan only matches the tasks, availability and split it was made from, so any
     change to them in a draft week deletes it; the admin generates again. The caller commits."""
@@ -88,6 +88,7 @@ async def discard_plan(session: AsyncSession, week: Week) -> None:
     week.plan_generated_at = None
     week.solver_status = None
     week.solve_ms = None
+
 
 # --- starting a week (S1) ---
 
@@ -141,45 +142,23 @@ async def sync_draft_week(session: AsyncSession, household_id: int) -> None:
 
 # --- week setup status (S2) ---
 
-def days_in_mask(days_mask: int) -> list[int]:
-    """Weekdays (0 = Monday) of a task's allowed days, stored as one bit per day (Monday = 1)."""
-    return [d for d in range(7) if days_mask & (1 << d)]
-
-
-def task_minutes(task: Task) -> int:
-    """Minutes a task adds to the week: once = one occurrence; each_day = one per allowed day."""
-    occurrences = len(days_in_mask(task.days_mask)) if task.frequency == Frequency.each_day else 1
-    return task.duration_min * occurrences
-
-
-async def week_setup(session: AsyncSession, week: Week) -> dict:
+async def week_setup(session: AsyncSession, week: Week) -> WeekSetupRead:
     """What the week still needs before the plan can be generated (decision 3: everyone's availability)."""
-    week_members = (await session.scalars(select(WeekMember).where(WeekMember.week_id == week.id))).all()
-    names = {u.id: u.display_name for u in
-             (await session.scalars(select(User).where(User.id.in_([wm.user_id for wm in week_members])))).all()}
-    free_by_user: dict = {}
-    for a in (await session.scalars(select(Availability).where(Availability.week_id == week.id))).all():
-        free_by_user.setdefault(a.user_id, []).append(a.free_min)
-    tasks = (await session.scalars(select(Task).where(Task.week_id == week.id))).all()
-
-    members = [{
-        "user_id": wm.user_id,
-        "display_name": names.get(wm.user_id, "?"),
-        "share_pct": wm.share_pct,
-        "availability_set": len(free_by_user.get(wm.user_id, [])) == 7,
-        "free_min": sum(free_by_user.get(wm.user_id, [])),
-    } for wm in sorted(week_members, key=lambda wm: names.get(wm.user_id, ""))]
-    missing = [m["display_name"] for m in members if not m["availability_set"]]
-    task_min = sum(task_minutes(t) for t in tasks)
-    free_min = sum(m["free_min"] for m in members)
-    return {
-        "week": week,
-        "tolerance_pct": week.tolerance_pct,
-        "members": members,
-        "missing_availability": missing,
-        "task_count": len(tasks),
-        "task_min": task_min,
-        "free_min": free_min,
-        "likely_overloaded": task_min > free_min,
-        "ready_to_generate": week.status == WeekStatus.draft and not missing and len(tasks) > 0,
-    }
+    data = await load_week_data(session, week)
+    members = [WeekMemberSetup(user_id=m.user_id, display_name=data.name(m.user_id), share_pct=m.share_pct,
+                               availability_set=m.user_id in data.availability_set,
+                               free_min=sum(data.free_of(m.user_id)))
+               for m in data.members]
+    task_min = sum(task_minutes(t) for t in data.tasks.values())
+    free_min = sum(m.free_min for m in members)
+    return WeekSetupRead(
+        week=WeekRead.model_validate(week),
+        tolerance_pct=week.tolerance_pct,
+        members=members,
+        missing_availability=data.availability_missing,
+        task_count=len(data.tasks),
+        task_min=task_min,
+        free_min=free_min,
+        likely_overloaded=task_min > free_min,
+        ready_to_generate=week.status == WeekStatus.draft and not data.availability_missing and bool(data.tasks),
+    )

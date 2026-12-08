@@ -66,7 +66,7 @@ function driftNote(m) {
           </p>
           <p class="text-body-medium mb-3">{{ m.done_min }} of {{ m.planned_min }} min planned</p>
           <p class="text-body-medium">{{ driftText(m) }}</p>
-          <p v-if="driftNote(m)" class="text-body-small" :class="m.within_tolerance ? 'ok-text' : 'warn-text'">
+          <p v-if="driftNote(m)" class="text-body-small" :class="m.within_tolerance ? 'text-success' : 'text-warning'">
             <v-icon :icon="m.within_tolerance ? 'mdi-check-circle-outline' : 'mdi-alert-outline'" size="small"
                     aria-hidden="true" />
             {{ driftNote(m) }}
@@ -90,12 +90,3 @@ function driftNote(m) {
   </template>
 </template>
 
-<style scoped>
-/* 4.5:1 contrast on white (NF4) */
-.ok-text {
-  color: #2e7d32;
-}
-.warn-text {
-  color: #9a4a00;
-}
-</style>

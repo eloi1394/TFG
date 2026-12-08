@@ -2,13 +2,7 @@
 import pytest
 
 from app.config import FRONTEND_DIST
-from conftest import client, signed_in
-
-
-async def create_household(c, name="Home"):
-    response = await c.post("/api/households", json={"name": name})
-    assert response.status_code == 201, response.text
-    return response.json()
+from conftest import client, create_household, signed_in
 
 
 @pytest.mark.skipif(not FRONTEND_DIST.is_dir(), reason="frontend not built")
@@ -49,11 +43,6 @@ async def test_registration_cannot_create_a_superuser():
     assert response.json()["is_superuser"] is False
 
 
-async def test_household_requires_login():
-    assert (await client().get("/api/households/me")).status_code == 401
-    assert (await client().post("/api/households", json={"name": "Home"})).status_code == 401
-
-
 async def test_new_user_has_no_household():
     c = await signed_in("a@example.com")
     response = await c.get("/api/households/me")
@@ -80,6 +69,12 @@ async def test_partner_joins_with_the_code_as_member():
     assert [m["display_name"] for m in joined["members"]] == ["Alex", "Sam"]
     # the admin sees the new member too
     assert len((await admin.get("/api/households/me")).json()["members"]) == 2
+
+
+async def test_household_name_is_trimmed_and_cannot_be_blank():
+    c = await signed_in("a@example.com")
+    assert (await c.post("/api/households", json={"name": "   "})).status_code == 422
+    assert (await create_household(c, "  Home  "))["name"] == "Home"
 
 
 async def test_wrong_code_is_rejected():

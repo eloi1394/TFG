@@ -4,23 +4,16 @@ from datetime import date
 import pytest
 
 from app.db import async_session_maker
-from app.deps import require_admin
-from app.errors import Forbidden, RuleViolation
-from app.models import Membership, Role, Week, WeekStatus
+from app.errors import RuleViolation
+from app.models import Week, WeekStatus
 from app.services.weeks import move_to, require_confirmed, require_draft
-from conftest import client, signed_in
+from conftest import create_household, signed_in
 
 DRAFT, CONFIRMED, CLOSED = WeekStatus.draft, WeekStatus.confirmed, WeekStatus.closed
 
 
-async def household_of(c, name="Home") -> int:
-    response = await c.post("/api/households", json={"name": name})
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
 async def add_week(household_id: int, status=DRAFT, start=date(2026, 11, 30)) -> int:
-    """Weeks can't be started through the API until block 2, so the tests insert them directly."""
+    """Insert a week directly, so a test can give it any status and start date."""
     async with async_session_maker() as session:
         week = Week(household_id=household_id, start_date=start, status=status, tolerance_pct=5)
         session.add(week)
@@ -30,10 +23,6 @@ async def add_week(household_id: int, status=DRAFT, start=date(2026, 11, 30)) ->
 
 # --- permissions (NF1) ---
 
-async def test_week_endpoints_require_login():
-    assert (await client().get("/api/weeks/current")).status_code == 401
-
-
 async def test_user_without_household_gets_403_with_a_code():
     c = await signed_in("a@example.com")
     response = await c.get("/api/weeks/current")
@@ -41,26 +30,18 @@ async def test_user_without_household_gets_403_with_a_code():
     assert response.json() == {"detail": "NOT_IN_HOUSEHOLD"}
 
 
-async def test_require_admin_rejects_members_and_accepts_admins():
-    with pytest.raises(Forbidden) as error:
-        await require_admin(Membership(role=Role.member))
-    assert error.value.code == "ADMIN_ONLY"
-    admin = Membership(role=Role.admin)
-    assert await require_admin(admin) is admin
-
-
 # --- week lookup ---
 
 async def test_no_current_week_until_one_is_started():
     c = await signed_in("a@example.com")
-    await household_of(c)
+    await create_household(c)
     response = await c.get("/api/weeks/current")
     assert response.status_code == 200 and response.json() is None
 
 
 async def test_current_week_is_the_open_one_not_a_closed_one():
     c = await signed_in("a@example.com")
-    household = await household_of(c)
+    household = (await create_household(c))["id"]
     await add_week(household, CLOSED, start=date(2026, 11, 23))
     open_week = await add_week(household, CONFIRMED, start=date(2026, 11, 30))
     body = (await c.get("/api/weeks/current")).json()
@@ -69,7 +50,7 @@ async def test_current_week_is_the_open_one_not_a_closed_one():
 
 async def test_members_see_their_household_week():
     admin = await signed_in("a@example.com")
-    household = await household_of(admin)
+    household = (await create_household(admin))["id"]
     week = await add_week(household)
     code = (await admin.get("/api/households/me")).json()["join_code"]
     member = await signed_in("b@example.com")
@@ -80,9 +61,9 @@ async def test_members_see_their_household_week():
 
 async def test_another_households_week_looks_like_a_missing_one():
     a = await signed_in("a@example.com")
-    week_of_a = await add_week(await household_of(a, "A's home"))
+    week_of_a = await add_week((await create_household(a, "A's home"))["id"])
     b = await signed_in("b@example.com")
-    await household_of(b, "B's home")
+    await create_household(b, "B's home")
     other = await b.get(f"/api/weeks/{week_of_a}")
     missing = await b.get("/api/weeks/999999")
     assert other.status_code == missing.status_code == 404

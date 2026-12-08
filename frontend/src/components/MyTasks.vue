@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
-import { DAYS_LONG, hours } from '@/format'
+import { DAYS_LONG, dayDate, hours, todayIndex as todayIn } from '@/format'
 
 // S10 My tasks (US23, UC3): the default view while a week is confirmed. Today first, then the rest of the week;
 // a checkbox only on my own tasks (UC3 A1); I can untick until the week is closed.
@@ -32,18 +32,7 @@ const plannedMin = computed(() => tasks.value.reduce((sum, a) => sum + a.duratio
 const doneCount = computed(() => tasks.value.filter((a) => a.done).length)
 
 // Which weekday is today in this week: 0-6, < 0 before it starts, > 6 after it ends.
-const todayIndex = computed(() => {
-  const start = new Date(`${week.current.start_date}T00:00:00`)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return Math.round((today - start) / 86400000)
-})
-
-function dateOf(day) {
-  const d = new Date(`${week.current.start_date}T00:00:00`)
-  d.setDate(d.getDate() + day)
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-}
+const todayIndex = computed(() => todayIn(week.current.start_date))
 
 // Today and the days after it first; the earlier days of the week after them. Days without my tasks are left
 // out, except today.
@@ -52,7 +41,7 @@ const groups = computed(() => {
   const day = (d) => ({
     day: d,
     label: d === t ? `Today, ${DAYS_LONG[d]}` : DAYS_LONG[d],
-    date: dateOf(d),
+    date: dayDate(week.current.start_date, d),
     past: d < t,
     tasks: tasks.value.filter((a) => a.weekday === d),
   })
@@ -109,8 +98,8 @@ async function toggle(assignment, done) {
         <div v-for="a in d.tasks" :key="a.id" class="d-flex align-center flex-wrap">
           <v-checkbox :model-value="a.done" :disabled="busy === a.id" hide-details density="compact"
                       :label="`${a.task_name} · ${a.duration_min} min`" @update:model-value="toggle(a, $event)" />
-          <span v-if="a.done" class="text-body-small ok-text ml-2">done by you</span>
-          <span v-else-if="d.past" class="text-body-small warn-text ml-2">
+          <span v-if="a.done" class="text-body-small text-success ml-2">done by you</span>
+          <span v-else-if="d.past" class="text-body-small text-warning ml-2">
             <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" /> Not done yet
           </span>
         </div>
@@ -121,12 +110,3 @@ async function toggle(assignment, done) {
   <v-alert v-else-if="error" type="error" variant="tonal" role="alert">{{ error }}</v-alert>
 </template>
 
-<style scoped>
-/* 4.5:1 contrast on white (NF4) */
-.ok-text {
-  color: #2e7d32;
-}
-.warn-text {
-  color: #9a4a00;
-}
-</style>

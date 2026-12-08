@@ -1,6 +1,6 @@
 """Errors raised by the services, turned into HTTP responses in one place (app/main.py).
 
-The response body is {"detail": "<CODE>"}, the same format as the existing errors (e.g. ALREADY_IN_HOUSEHOLD),
+The response body is {"detail": "<CODE>"}, the same format as FastAPI-Users' errors (e.g. LOGIN_BAD_CREDENTIALS),
 so the frontend maps every code to a sentence in one table (frontend/src/api.js).
 """
 

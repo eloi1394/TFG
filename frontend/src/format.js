@@ -13,4 +13,19 @@ export function formatDate(iso, options = { weekday: 'long', day: 'numeric', mon
   return date.toLocaleDateString(undefined, options)
 }
 
-export const pct = (value) => `${Number(value).toFixed(value % 1 ? 1 : 0)} %`
+// The date of a weekday (0 = Monday) of the week starting on `startIso`, e.g. "30 Nov".
+export function dayDate(startIso, day, options = { day: 'numeric', month: 'short' }) {
+  const d = new Date(`${startIso}T00:00:00`)
+  d.setDate(d.getDate() + day)
+  return d.toLocaleDateString(undefined, options)
+}
+
+// Which weekday today is in the week starting on `startIso`: 0-6, < 0 before it starts, > 6 after it ends.
+export function todayIndex(startIso) {
+  const start = new Date(`${startIso}T00:00:00`)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return Math.round((today - start) / 86400000)
+}
+
+export const pct =(value) => `${Number(value).toFixed(value % 1 ? 1 : 0)} %`

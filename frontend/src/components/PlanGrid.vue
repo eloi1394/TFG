@@ -20,7 +20,7 @@ const cells = computed(() => {
         tasks,
         total: tasks.reduce((sum, a) => sum + a.duration_min, 0),
         free: m.free_min[d],
-        over: m.overload_by_day[d] ?? m.overload_by_day[String(d)] ?? 0,
+        over: m.overload_by_day[d] ?? 0, // JSON keys are strings; JS looks d up as one
       }
     })
   }
@@ -40,7 +40,7 @@ const cells = computed(() => {
           <div class="d-flex align-baseline">
             <span class="font-weight-medium">{{ DAYS_LONG[d] }}</span>
             <v-spacer />
-            <span class="text-body-small" :class="{ 'warn-text font-weight-bold': cells[m.user_id][d].over }">
+            <span class="text-body-small" :class="{ 'text-warning font-weight-bold': cells[m.user_id][d].over }">
               {{ cells[m.user_id][d].total }} / {{ cells[m.user_id][d].free }} min free
             </span>
           </div>
@@ -49,7 +49,7 @@ const cells = computed(() => {
             {{ a.task_name }} · {{ a.duration_min }} min
           </div>
           <div v-if="!cells[m.user_id][d].tasks.length" class="text-body-small text-medium-emphasis">Nothing</div>
-          <div v-if="cells[m.user_id][d].over" class="text-body-small warn-text">
+          <div v-if="cells[m.user_id][d].over" class="text-body-small text-warning">
             <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" />
             {{ cells[m.user_id][d].over }} min over their free time
           </div>
@@ -75,7 +75,7 @@ const cells = computed(() => {
             <v-icon v-if="a.done" icon="mdi-check" size="small" color="success" aria-label="done" />
             {{ a.task_name }} · {{ a.duration_min }} min
           </div>
-          <div class="text-body-small" :class="cells[m.user_id][d].over ? 'warn-text font-weight-bold' : 'text-medium-emphasis'">
+          <div class="text-body-small" :class="cells[m.user_id][d].over ? 'text-warning font-weight-bold' : 'text-medium-emphasis'">
             <v-icon v-if="cells[m.user_id][d].over" icon="mdi-alert-outline" size="small" aria-hidden="true" />
             {{ cells[m.user_id][d].total }} / {{ cells[m.user_id][d].free }} min
             <span v-if="cells[m.user_id][d].over">({{ cells[m.user_id][d].over }} over)</span>
@@ -87,10 +87,6 @@ const cells = computed(() => {
 </template>
 
 <style scoped>
-/* darker than the theme's warning colour, for a 4.5:1 contrast (NF4) */
-.warn-text {
-  color: #9a4a00;
-}
 .plan-grid td,
 .plan-grid th {
   vertical-align: top;

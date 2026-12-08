@@ -2,19 +2,20 @@
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.days import days_in_mask, task_minutes
 from app.db import get_async_session
 from app.deps import current_membership, require_admin
 from app.models import Membership, Task
 from app.schemas import TaskRead, TaskWrite
 from app.services import tasks as service
-from app.services.weeks import get_household_week, task_minutes
+from app.services.weeks import get_household_week
 
 router = APIRouter(prefix="/weeks/{week_id}/tasks", tags=["tasks"])
 
 
 def to_read(task: Task) -> TaskRead:
     return TaskRead(id=task.id, name=task.name, duration_min=task.duration_min, frequency=task.frequency,
-                    days=service.task_days(task), pinned_user_id=task.pinned_user_id,
+                    days=days_in_mask(task.days_mask), pinned_user_id=task.pinned_user_id,
                     minutes_per_week=task_minutes(task), copied_from_id=task.copied_from_id)
 
 

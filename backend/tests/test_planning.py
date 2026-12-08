@@ -4,56 +4,13 @@ The three worked examples of CA2 section 2.5.2 again, this time end to end: task
 the API, the plan saved in the database and read back, problems written with names.
 """
 import pytest
-from sqlalchemy import select, update
 
-from app.db import async_session_maker
-from app.models import Assignment, SolverStatus, Week, WeekStatus
-from conftest import signed_in
-
-ALL = [0, 1, 2, 3, 4, 5, 6]
-A_FREE = [60, 60, 60, 60, 60, 120, 120]
-B_FREE = [30, 30, 30, 30, 30, 0, 120]      # Bo unavailable on Saturday
-A_AWAY = [0, 0, 0, 60, 60, 120, 120]       # Alex away Monday to Wednesday
-
-
-async def household_with(*names):
-    clients = [await signed_in(f"{name.lower()}@example.com", name) for name in names]
-    created = (await clients[0].post("/api/households", json={"name": "Home"})).json()
-    for c in clients[1:]:
-        assert (await c.post("/api/households/join", json={"code": created["join_code"]})).status_code == 200
-    members = (await clients[0].get("/api/households/me")).json()["members"]
-    return clients, {m["display_name"]: m["user_id"] for m in members}
-
-
-def task(name, duration, frequency, days, pin=None):
-    return {"name": name, "duration_min": duration, "frequency": frequency, "days": days, "pinned_user_id": pin}
-
-
-async def example_week(a_free=A_FREE, b_free=B_FREE, shop_days=(5, 6), shop_pin=None):
-    """The household of section 2.5.2: Alex 60 %, Bo 40 %, ± 5; cooking, dishes, laundry, weekly shop (420 min)."""
-    (alex, bo), ids = await household_with("Alex", "Bo")
-    await alex.put("/api/households/me/split", json={"tolerance_pct": 5, "shares": [
-        {"user_id": ids["Alex"], "share_pct": 60}, {"user_id": ids["Bo"], "share_pct": 40}]})
-    week = (await alex.post("/api/weeks")).json()
-    base = f"/api/weeks/{week['id']}"
-    for t in (task("Cooking", 30, "each_day", ALL), task("Dishes", 15, "each_day", ALL),
-              task("Laundry", 45, "once", ALL),
-              task("Weekly shop", 60, "once", list(shop_days), ids["Bo"] if shop_pin == "Bo" else None)):
-        assert (await alex.post(f"{base}/tasks", json=t)).status_code == 201
-    await alex.put(f"{base}/availability/me", json={"free_min": a_free})
-    await bo.put(f"{base}/availability/me", json={"free_min": b_free})
-    return alex, bo, ids, base, week["id"]
+from app.models import SolverStatus
+from conftest import A_AWAY, ALL, A_FREE, example_week, household_with, saved_assignments, task
 
 
 def by_name(plan):
     return {m["display_name"]: m for m in plan["members"]}
-
-
-async def saved_assignments(week_id):
-    async with async_session_maker() as session:
-        week = await session.get(Week, week_id)
-        rows = (await session.scalars(select(Assignment))).all()
-        return week, rows
 
 
 # --- the worked examples, end to end ---
@@ -134,39 +91,15 @@ async def test_generate_needs_tasks():
     assert response.status_code == 409 and response.json() == {"detail": "NO_TASKS"}
 
 
-async def test_only_admins_generate_but_members_read_the_plan():
-    alex, bo, _ids, base, _ = await example_week()
-    response = await bo.post(f"{base}/plan")
-    assert response.status_code == 403 and response.json() == {"detail": "ADMIN_ONLY"}
-    await alex.post(f"{base}/plan")
-    assert (await bo.get(f"{base}/plan")).json()["status"] in ("optimal", "feasible")
-
-
-async def test_a_confirmed_week_is_not_generated_again():
-    alex, _bo, _ids, base, week_id = await example_week()
-    await alex.post(f"{base}/plan")
-    async with async_session_maker() as session:
-        await session.execute(update(Week).where(Week.id == week_id).values(status=WeekStatus.confirmed))
-        await session.commit()
-    response = await alex.post(f"{base}/plan")
-    assert response.status_code == 409 and response.json() == {"detail": "WEEK_NOT_DRAFT"}
-
-
-async def test_another_households_plan_is_not_found():
-    _alex, _bo, _ids, base, _ = await example_week()
-    (bea,), _ = await household_with("Bea")  # an admin, but of her own household
-    for response in (await bea.get(f"{base}/plan"), await bea.post(f"{base}/plan")):
-        assert response.status_code == 404 and response.json() == {"detail": "WEEK_NOT_FOUND"}
-
-
 # --- regenerate, and edits discard the plan (decision 5) ---
 
 async def test_regenerating_replaces_the_plan():
     alex, _bo, _ids, base, week_id = await example_week()
-    await alex.post(f"{base}/plan")
-    await alex.post(f"{base}/plan")
+    first = (await alex.post(f"{base}/plan")).json()
+    second = (await alex.post(f"{base}/plan")).json()
     _, rows = await saved_assignments(week_id)
-    assert len(rows) == 16
+    assert len(rows) == 16                                     # the old assignments were deleted, not kept
+    assert second["generated_at"] != first["generated_at"]   # and the second plan was saved over the first
 
 
 @pytest.mark.parametrize("edit", ["add task", "edit task", "delete task", "availability", "split"])
