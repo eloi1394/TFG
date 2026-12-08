@@ -1,10 +1,13 @@
 <script setup>
 import { computed } from 'vue'
 import { pct } from '@/format'
+import { useMemberColors } from '@/memberColors'
+import MemberAvatar from '@/components/ui/MemberAvatar.vue'
 
 // S6 fairness meter: each member's minutes and % of the week against the agreed band (share ± tolerance).
 // Inside or outside the band is said in words and with an icon, not only with the colour (NF4).
 const props = defineProps({ plan: { type: Object, required: true } })
+const colorOf = useMemberColors()
 
 const rows = computed(() => props.plan.members.map((m) => {
   const total = props.plan.total_min || 1
@@ -26,10 +29,11 @@ const rows = computed(() => props.plan.members.map((m) => {
   <div>
     <div v-for="m in rows" :key="m.user_id" class="mb-4">
       <div class="d-flex flex-wrap align-baseline ga-2">
+        <MemberAvatar :name="m.display_name" :color="colorOf(m.user_id)" :size="24" class="align-self-center" />
         <span class="font-weight-medium">{{ m.display_name }}</span>
         <span>{{ m.minutes }} min · {{ pct(m.pct) }}</span>
         <v-spacer />
-        <span class="text-body-small text-medium-emphasis">
+        <span class="text-body-small text-secondary">
           agreed {{ m.share_pct }} % ± {{ plan.tolerance_pct }}: {{ m.band_min }}–{{ m.band_max }} min
         </span>
       </div>
@@ -44,17 +48,17 @@ const rows = computed(() => props.plan.members.map((m) => {
         {{ m.note }}
       </div>
     </div>
-    <p class="text-body-small text-medium-emphasis">The outlined part of each bar is the agreed range.</p>
+    <p class="text-body-small text-secondary">The outlined part of each bar is the agreed range.</p>
   </div>
 </template>
 
 <style scoped>
 .meter {
   position: relative;
-  height: 12px;
+  height: 14px;
   margin: 4px 0;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.08);
+  border-radius: 7px;
+  background: #e3e0f7;
   overflow: hidden;
 }
 .meter-fill {
@@ -66,7 +70,7 @@ const rows = computed(() => props.plan.members.map((m) => {
   position: absolute;
   top: 0;
   bottom: 0;
-  border: 2px solid rgba(0, 0, 0, 0.6);
+  border: 2px solid rgb(var(--v-theme-primary));
   border-radius: 4px;
   z-index: 1;
 }

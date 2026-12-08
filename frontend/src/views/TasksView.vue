@@ -5,6 +5,9 @@ import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { DAYS, hours } from '@/format'
 import { intRule } from '@/rules'
 
@@ -103,6 +106,8 @@ async function save() {
 
 // --- delete, with an in-page confirmation ---
 const toDelete = ref(null)
+const deleteTitle = computed(() => `Delete "${toDelete.value?.name ?? ''}"?`)
+
 async function confirmDelete() {
   try {
     await api.deleteTask(week.current.id, toDelete.value.id)
@@ -117,23 +122,22 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <v-card class="pa-5" elevation="1">
-    <div class="d-flex align-center flex-wrap ga-2 mb-1">
-      <h1 class="text-title-large">Tasks this week</h1>
-      <v-spacer />
-      <v-btn v-if="canEdit" color="primary" prepend-icon="mdi-plus" @click="openNew">Add a task</v-btn>
-    </div>
-    <p class="text-body-medium text-medium-emphasis mb-4">
-      Duration counts hands-on minutes only. The planner gives each occurrence to one person on one of its days.
-    </p>
+  <PageHeader title="Tasks this week">
+    <template v-if="canEdit" #actions>
+      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openNew">Add a task</v-btn>
+    </template>
+    Duration counts hands-on minutes only. The planner gives each occurrence to one person on one of its days.
+  </PageHeader>
+
+  <v-card class="pa-5">
 
     <PlanDiscardWarning v-if="canEdit" />
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading the tasks" />
 
     <template v-else>
-      <p v-if="!tasks.length" class="mb-2">
-        No tasks yet.<span v-if="canEdit"> Add the household's tasks for this week.</span>
-      </p>
+      <EmptyState v-if="!tasks.length" title="No tasks yet." icon="mdi-format-list-checks">
+        <span v-if="canEdit">Add the household's tasks for this week.</span>
+      </EmptyState>
       <v-list v-else lines="two" class="pa-0">
         <v-list-item v-for="t in tasks" :key="t.id" class="px-0">
           <v-list-item-title class="font-weight-medium">{{ t.name }}</v-list-item-title>
@@ -141,7 +145,7 @@ async function confirmDelete() {
             {{ t.duration_min }} min · {{ when(t) }}<span v-if="t.pinned_user_id"> · always {{ nameOf(t.pinned_user_id) }}</span>
           </v-list-item-subtitle>
           <template #append>
-            <span class="text-medium-emphasis mr-2 d-none d-sm-inline">{{ hours(t.minutes_per_week) }}/week</span>
+            <span class="text-secondary mr-2 d-none d-sm-inline">{{ hours(t.minutes_per_week) }}/week</span>
             <template v-if="canEdit">
               <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${t.name}`" @click="openEdit(t)" />
               <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete ${t.name}`" @click="toDelete = t" />
@@ -155,7 +159,7 @@ async function confirmDelete() {
         <v-spacer />
         <v-btn variant="text" :to="{ name: 'week' }">Back to the week</v-btn>
       </div>
-      <p v-if="!canEdit && week.current?.status === 'draft'" class="text-body-small text-medium-emphasis mt-2">
+      <p v-if="!canEdit && week.current?.status === 'draft'" class="text-body-small text-secondary mt-2">
         Only an admin can change the tasks.
       </p>
     </template>
@@ -165,8 +169,8 @@ async function confirmDelete() {
 
   <!-- S4b editor -->
   <v-dialog v-model="dialog" max-width="560">
-    <v-card class="pa-5">
-      <h2 class="text-title-large mb-4">{{ editingId ? 'Edit task' : 'New task' }}</h2>
+    <v-card class="pa-6">
+      <h2 class="text-title-large font-weight-bold mb-4">{{ editingId ? 'Edit task' : 'New task' }}</h2>
       <v-form ref="form" @submit.prevent="save">
         <v-text-field v-model="draft.name" label="Name" :rules="[nameRule]" autofocus counter="60" />
         <v-text-field v-model.number="draft.duration_min" label="Duration" type="number" min="1" max="1440" step="5"
@@ -180,7 +184,7 @@ async function confirmDelete() {
 
         <p class="text-body-medium mb-1" id="days-label">Days</p>
         <v-chip-group v-model="draft.days" multiple column selected-class="text-primary" aria-labelledby="days-label">
-          <v-chip v-for="(d, i) in DAYS" :key="d" :value="i" filter variant="outlined">{{ d }}</v-chip>
+          <v-chip v-for="(d, i) in DAYS" :key="d" :value="i" filter variant="outlined" color="primary">{{ d }}</v-chip>
         </v-chip-group>
         <p v-if="!daysValid" class="text-error text-body-small mb-2" role="alert">Choose at least one day.</p>
 
@@ -192,22 +196,15 @@ async function confirmDelete() {
         <div class="d-flex mt-5">
           <v-spacer />
           <v-btn variant="text" @click="dialog = false">Cancel</v-btn>
-          <v-btn type="submit" color="primary" :loading="saving">{{ editingId ? 'Save' : 'Add task' }}</v-btn>
+          <v-btn type="submit" color="primary" variant="flat" :loading="saving">{{ editingId ? 'Save' : 'Add task' }}</v-btn>
         </div>
       </v-form>
     </v-card>
   </v-dialog>
 
   <!-- delete confirmation (in the page, not a browser dialog) -->
-  <v-dialog :model-value="!!toDelete" max-width="420" @update:model-value="(open) => !open && (toDelete = null)">
-    <v-card v-if="toDelete" class="pa-5">
-      <h2 class="text-title-large mb-2">Delete "{{ toDelete.name }}"?</h2>
-      <p class="mb-4">It is removed from this week only.</p>
-      <div class="d-flex">
-        <v-spacer />
-        <v-btn variant="text" @click="toDelete = null">Cancel</v-btn>
-        <v-btn color="error" @click="confirmDelete">Delete</v-btn>
-      </div>
-    </v-card>
-  </v-dialog>
+  <ConfirmDialog :model-value="!!toDelete" :title="deleteTitle" confirm-label="Delete"
+                 tone="error" @update:model-value="(open) => !open && (toDelete = null)" @confirm="confirmDelete">
+    It is removed from this week only.
+  </ConfirmDialog>
 </template>

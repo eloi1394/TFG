@@ -6,6 +6,8 @@ import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import { formatDate, hours } from '@/format'
 import MyTasks from '@/components/MyTasks.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 // "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
 // S9 + S10 My tasks once the plan is confirmed. The plan itself (S5-S8, S11) is PlanView.
@@ -67,22 +69,27 @@ async function start(copyTasks, thenEditTasks) {
 
   <!-- S1: no open week -->
   <template v-else-if="!week.current">
-  <v-card v-if="lastClosed" class="pa-5 mb-4" elevation="1">
-    <h2 class="text-title-medium mb-1">Last week</h2>
+  <v-card v-if="lastClosed" class="pa-5 mb-4">
+    <h2 class="text-title-large mb-1">Last week</h2>
     <p class="text-body-medium mb-3">The week of {{ formatDate(lastClosed.start_date) }} is closed.</p>
-    <v-btn :to="{ name: 'results', params: { id: lastClosed.id } }" variant="tonal" prepend-icon="mdi-chart-bar">
+    <v-btn :to="{ name: 'results', params: { id: lastClosed.id } }" color="primary" variant="tonal"
+           prepend-icon="mdi-chart-bar">
       See its results
     </v-btn>
   </v-card>
-  <v-card class="pa-5" elevation="1">
-    <h1 class="text-title-large mb-2">This week</h1>
-    <p class="mb-4">{{ lastClosed ? "The next week hasn't been started yet." : "No week has been started yet." }}</p>
+  <PageHeader title="This week" />
+  <v-card class="pa-5">
+    <EmptyState :title="lastClosed ? 'The next week hasn\'t been started yet.' : 'No week has been started yet.'"
+                icon="mdi-calendar-blank-outline">
     <template v-if="session.isAdmin">
-      <p class="text-body-medium text-medium-emphasis mb-4">
+      <p>
         Starting the week lets everyone enter their free time, and you add the week's tasks. It starts on the coming
         Monday, with the household's current split.
       </p>
-      <div v-if="hasPreviousWeek" class="d-flex flex-wrap ga-2">
+    </template>
+    <p v-else>An admin of the household will start the week.</p>
+    <template v-if="session.isAdmin" #actions>
+      <div v-if="hasPreviousWeek" class="d-flex flex-wrap justify-center ga-2">
         <v-btn color="primary" :loading="busy" prepend-icon="mdi-repeat" @click="start(true, false)">
           Repeat last week's tasks
         </v-btn>
@@ -95,27 +102,22 @@ async function start(copyTasks, thenEditTasks) {
         Start the week
       </v-btn>
     </template>
-    <p v-else class="text-body-medium text-medium-emphasis">An admin of the household will start the week.</p>
+    </EmptyState>
     <v-alert v-if="actionError" type="error" variant="tonal" class="mt-3" role="alert">{{ actionError }}</v-alert>
   </v-card>
   </template>
 
   <!-- S2: week being prepared -->
   <template v-else-if="week.current.status === 'draft' && setup">
-    <v-card class="pa-5 mb-4" elevation="1">
-      <div class="d-flex align-center flex-wrap ga-2 mb-1">
-        <h1 class="text-title-large">Week of {{ startDate }}</h1>
-        <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
-      </div>
-      <p class="text-body-medium text-medium-emphasis">
-        Everyone sets their free time, an admin adds the tasks, then the plan is generated.
-      </p>
-    </v-card>
+    <PageHeader :title="`Week of ${startDate}`">
+      <template #meta><v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip></template>
+      Everyone sets their free time, an admin adds the tasks, then the plan is generated.
+    </PageHeader>
 
     <v-row>
       <v-col cols="12" md="6">
-        <v-card class="pa-5 h-100" elevation="1">
-          <h2 class="text-title-medium mb-2">
+        <v-card class="pa-5 h-100">
+          <h2 class="text-title-large mb-2">
             <v-icon :icon="setup.missing_availability.length ? 'mdi-clock-outline' : 'mdi-check-circle-outline'"
                     :color="setup.missing_availability.length ? undefined : 'success'" aria-hidden="true" />
             Free time
@@ -129,7 +131,7 @@ async function start(copyTasks, thenEditTasks) {
               <v-list-item-title>{{ m.display_name }}</v-list-item-title>
               <template #append>
                 <span v-if="m.availability_set">{{ hours(m.free_min) }}</span>
-                <span v-else class="text-medium-emphasis">not set</span>
+                <span v-else class="text-secondary">not set</span>
               </template>
             </v-list-item>
           </v-list>
@@ -141,8 +143,8 @@ async function start(copyTasks, thenEditTasks) {
       </v-col>
 
       <v-col cols="12" md="6">
-        <v-card class="pa-5 h-100" elevation="1">
-          <h2 class="text-title-medium mb-2">Agreed split</h2>
+        <v-card class="pa-5 h-100">
+          <h2 class="text-title-large mb-2">Agreed split</h2>
           <v-list density="compact" class="pa-0">
             <v-list-item v-for="m in setup.members" :key="m.user_id" class="px-0">
               <v-list-item-title>{{ m.display_name }}</v-list-item-title>
@@ -150,7 +152,7 @@ async function start(copyTasks, thenEditTasks) {
             </v-list-item>
           </v-list>
           <p class="text-body-medium mb-3">Tolerance ± {{ setup.tolerance_pct }} %</p>
-          <p class="text-body-small text-medium-emphasis">
+          <p class="text-body-small text-secondary">
             Follows the household's split until the plan is confirmed.
             <router-link v-if="session.isAdmin" :to="{ name: 'household' }">Change it</router-link>
           </p>
@@ -158,9 +160,9 @@ async function start(copyTasks, thenEditTasks) {
       </v-col>
 
       <v-col cols="12">
-        <v-card class="pa-5" elevation="1">
+        <v-card class="pa-5">
           <div class="d-flex align-center flex-wrap ga-2 mb-2">
-            <h2 class="text-title-medium">Tasks</h2>
+            <h2 class="text-title-large">Tasks</h2>
             <v-spacer />
             <v-btn :to="{ name: 'tasks' }" :color="session.isAdmin && !setup.task_count ? 'primary' : undefined"
                    :variant="session.isAdmin && !setup.task_count ? 'flat' : 'tonal'"
@@ -169,7 +171,7 @@ async function start(copyTasks, thenEditTasks) {
             </v-btn>
           </div>
           <p class="mb-1">{{ setup.task_count }} tasks · {{ hours(setup.task_min) }} this week</p>
-          <p class="text-body-medium text-medium-emphasis">
+          <p class="text-body-medium text-secondary">
             Free time this week: {{ hours(setup.free_min) }} for {{ hours(setup.task_min) }} of tasks.
           </p>
           <v-alert v-if="setup.likely_overloaded && setup.task_count" type="warning" variant="tonal" class="mt-3">
@@ -179,8 +181,8 @@ async function start(copyTasks, thenEditTasks) {
       </v-col>
 
       <v-col cols="12">
-        <v-card class="pa-5" elevation="1">
-          <h2 class="text-title-medium mb-2">Plan</h2>
+        <v-card class="pa-5">
+          <h2 class="text-title-large mb-2">Plan</h2>
           <template v-if="week.hasDraftPlan">
             <p class="mb-3">
               A plan was generated on {{ formatDate(week.current.plan_generated_at, generatedFormat) }}.
@@ -192,7 +194,7 @@ async function start(copyTasks, thenEditTasks) {
             <p class="mb-3">Everything is ready to generate the plan.</p>
             <v-btn v-if="session.isAdmin" :to="{ name: 'plan', query: { generate: 1 } }" color="primary"
                    prepend-icon="mdi-auto-fix">Generate plan</v-btn>
-            <p v-else class="text-body-medium text-medium-emphasis">An admin will generate it.</p>
+            <p v-else class="text-body-medium text-secondary">An admin will generate it.</p>
           </template>
           <template v-else>
             <p class="mb-1">Before the plan can be generated:</p>
@@ -207,19 +209,17 @@ async function start(copyTasks, thenEditTasks) {
 
   <!-- S9 confirmed week, then S10 My tasks -->
   <template v-else-if="week.current.status === 'confirmed'">
-    <v-card class="pa-5 mb-4" elevation="1">
-      <div class="d-flex align-center flex-wrap ga-2 mb-1">
-        <h1 class="text-title-large">Week of {{ startDate }}</h1>
-        <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
-        <v-spacer />
+    <PageHeader :title="`Week of ${startDate}`">
+      <template #meta><v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip></template>
+      <template #actions>
         <v-btn v-if="lastClosed" :to="{ name: 'results', params: { id: lastClosed.id } }" variant="text"
                prepend-icon="mdi-chart-bar">Last week's results</v-btn>
-        <v-btn :to="{ name: 'plan' }" variant="tonal" prepend-icon="mdi-account-group-outline">Household week</v-btn>
-      </div>
-      <p class="text-body-medium text-medium-emphasis">
-        Plan confirmed on {{ formatDate(week.current.confirmed_at, generatedFormat) }}. Tick your tasks as you do them.
-      </p>
-    </v-card>
+        <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-account-group-outline">
+          Household week
+        </v-btn>
+      </template>
+      Plan confirmed on {{ formatDate(week.current.confirmed_at, generatedFormat) }}. Tick your tasks as you do them.
+    </PageHeader>
     <MyTasks />
   </template>
 

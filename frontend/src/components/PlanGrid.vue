@@ -2,12 +2,15 @@
 import { computed, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 import { DAYS, DAYS_LONG } from '@/format'
+import { useMemberColors } from '@/memberColors'
+import MemberChip from '@/components/ui/MemberChip.vue'
 
 // S6 plan grid: days as rows, members as columns. Each cell lists the tasks and the day's total against the
 // member's free time; a day over the free time is marked with an icon and words, not only colour (NF4).
 // On a phone: one tab per member, with the days one under the other.
 const props = defineProps({ plan: { type: Object, required: true } })
 const { smAndDown } = useDisplay()
+const colorOf = useMemberColors()
 const tab = ref(props.plan.members[0]?.user_id)
 
 const days = [0, 1, 2, 3, 4, 5, 6]
@@ -48,7 +51,7 @@ const cells = computed(() => {
             <v-icon v-if="a.done" icon="mdi-check" size="small" color="success" aria-label="done" />
             {{ a.task_name }} · {{ a.duration_min }} min
           </div>
-          <div v-if="!cells[m.user_id][d].tasks.length" class="text-body-small text-medium-emphasis">Nothing</div>
+          <div v-if="!cells[m.user_id][d].tasks.length" class="text-body-small text-secondary">Nothing</div>
           <div v-if="cells[m.user_id][d].over" class="text-body-small text-warning">
             <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" />
             {{ cells[m.user_id][d].over }} min over their free time
@@ -59,12 +62,14 @@ const cells = computed(() => {
   </div>
 
   <!-- wider screens: the full grid -->
-  <v-table v-else density="compact" class="plan-grid">
+  <v-table v-else density="comfortable" class="plan-grid">
     <caption class="sr-only">Tasks per day and member, with each day's minutes against the free time</caption>
     <thead>
       <tr>
         <th scope="col">Day</th>
-        <th v-for="m in plan.members" :key="m.user_id" scope="col">{{ m.display_name }}</th>
+        <th v-for="m in plan.members" :key="m.user_id" scope="col">
+          <MemberChip :name="m.display_name" :color="colorOf(m.user_id)" />
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -75,7 +80,7 @@ const cells = computed(() => {
             <v-icon v-if="a.done" icon="mdi-check" size="small" color="success" aria-label="done" />
             {{ a.task_name }} · {{ a.duration_min }} min
           </div>
-          <div class="text-body-small" :class="cells[m.user_id][d].over ? 'text-warning font-weight-bold' : 'text-medium-emphasis'">
+          <div class="text-body-small" :class="cells[m.user_id][d].over ? 'text-warning font-weight-bold' : 'text-secondary'">
             <v-icon v-if="cells[m.user_id][d].over" icon="mdi-alert-outline" size="small" aria-hidden="true" />
             {{ cells[m.user_id][d].total }} / {{ cells[m.user_id][d].free }} min
             <span v-if="cells[m.user_id][d].over">({{ cells[m.user_id][d].over }} over)</span>
@@ -94,17 +99,13 @@ const cells = computed(() => {
   padding-bottom: 6px !important;
 }
 .bg-warning-lighten {
-  background: rgba(var(--v-theme-warning), 0.08);
+  background: #fdf1d8;
+}
+.plan-grid thead th {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
 }
 .day-row + .day-row {
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  border-top: 1px solid #dad7ee;
 }
 </style>

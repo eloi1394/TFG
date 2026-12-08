@@ -1,22 +1,17 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { createVuetify } from 'vuetify'
-import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
+import '@fontsource/space-grotesk/500.css'
+import '@fontsource/space-grotesk/700.css'
+import './styles/main.css'
 
 import App from './App.vue'
 import router from './router'
-
-const vuetify = createVuetify({
-  components,
-  directives,
-  theme: {
-    defaultTheme: 'light',
-    // success and warning darker than Vuetify's defaults (#4CAF50, #FB8C00): 4.5:1 as text on white (NF4)
-    themes: { light: { colors: { primary: '#1F4E79', secondary: '#4C7A5A', success: '#2E7D32', warning: '#9A4A00' } } },
-  },
-})
+import vuetify from './plugins/vuetify'
 
 createApp(App).use(createPinia()).use(router).use(vuetify).mount('#app')

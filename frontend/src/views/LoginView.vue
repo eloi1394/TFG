@@ -36,11 +36,14 @@ async function submit(event) {
 </script>
 
 <template>
-  <v-main class="bg-grey-lighten-4">
+  <v-main class="bg-background">
     <v-container class="d-flex fill-height align-center justify-center">
-      <v-card class="pa-6" width="100%" max-width="420" elevation="2">
-        <h1 class="text-headline-small mb-1">Equity tasks</h1>
-        <p class="text-body-medium text-medium-emphasis mb-4">
+      <v-card class="pa-8" width="100%" max-width="440">
+        <div class="d-flex align-center ga-3 mb-3">
+          <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="22" /></span>
+          <h1 class="text-headline-small font-weight-bold">Equity tasks</h1>
+        </div>
+        <p class="text-body-medium text-secondary mb-6">
           A weekly plan for your household, split the way you agreed.
         </p>
 
@@ -49,7 +52,7 @@ async function submit(event) {
           <v-tab value="signup">Sign up</v-tab>
         </v-tabs>
 
-        <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
+        <v-alert v-if="error" type="error" density="compact" class="mb-4">{{ error }}</v-alert>
 
         <v-form @submit.prevent="submit">
           <v-text-field
@@ -82,3 +85,16 @@ async function submit(event) {
     </v-container>
   </v-main>
 </template>
+
+<style scoped>
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-primary));
+  color: #fff;
+}
+</style>

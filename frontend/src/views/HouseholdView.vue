@@ -6,6 +6,7 @@ import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
 import { errorMessage } from '@/api'
 import { asNumber, intRule } from '@/rules'
 import MemberList from '@/components/MemberList.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 // Household page (US4, US7): members and roles, and the agreed split. Admins edit, members only see.
 const session = useSessionStore()
@@ -78,10 +79,12 @@ async function saveSplit() {
 </script>
 
 <template>
+  <PageHeader title="Household">Who lives here, who can change things, and how the week's work is split.</PageHeader>
+
   <v-row>
     <v-col cols="12">
-      <v-card class="pa-5" elevation="1">
-        <h1 class="text-title-large mb-3">Members</h1>
+      <v-card class="pa-5">
+        <h2 class="text-title-large mb-3">Members</h2>
         <MemberList :members="members" mark-me>
           <template #actions="{ member }">
             <v-btn v-if="session.isAdmin" class="ml-2" size="small" variant="text"
@@ -93,7 +96,7 @@ async function saveSplit() {
             </v-btn>
           </template>
         </MemberList>
-        <p v-if="session.isAdmin && adminCount === 1" class="text-body-small text-medium-emphasis mt-2">
+        <p v-if="session.isAdmin && adminCount === 1" class="text-body-small text-secondary mt-2">
           The household needs at least one admin: make someone else admin before removing your own role.
         </p>
         <v-alert v-if="roleError" type="error" variant="tonal" class="mt-3" role="alert">{{ roleError }}</v-alert>
@@ -101,9 +104,9 @@ async function saveSplit() {
     </v-col>
 
     <v-col cols="12">
-      <v-card class="pa-5" elevation="1">
+      <v-card class="pa-5">
         <h2 class="text-title-large mb-1">Agreed split</h2>
-        <p class="text-body-medium text-medium-emphasis mb-4">
+        <p class="text-body-medium text-secondary mb-4">
           The share of the week's task minutes each person agreed to do. The plan keeps everyone within their
           share ± the tolerance whenever free time allows.
         </p>
@@ -131,7 +134,7 @@ async function saveSplit() {
             </span>
             <v-spacer />
             <v-btn variant="text" :disabled="!changed || splitBusy" @click="resetSplit">Undo changes</v-btn>
-            <v-btn type="submit" color="primary" :disabled="!splitValid || !changed" :loading="splitBusy">
+            <v-btn type="submit" color="primary" variant="flat" :disabled="!splitValid || !changed" :loading="splitBusy">
               Save split
             </v-btn>
           </div>
@@ -148,14 +151,14 @@ async function saveSplit() {
               <v-list-item-title>{{ member.display_name }}</v-list-item-title>
               <template #append>
                 <span>{{ member.share_pct }} %</span>
-                <span class="text-medium-emphasis ml-3 d-none d-sm-inline">
+                <span class="text-secondary ml-3 d-none d-sm-inline">
                   band {{ band(member.share_pct, household.tolerance_pct) }}
                 </span>
               </template>
             </v-list-item>
           </v-list>
           <p class="text-body-medium mt-2">Tolerance ± {{ household.tolerance_pct }} %</p>
-          <p class="text-body-small text-medium-emphasis">Only an admin can change the split.</p>
+          <p class="text-body-small text-secondary">Only an admin can change the split.</p>
         </template>
       </v-card>
     </v-col>
