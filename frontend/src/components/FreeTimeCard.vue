@@ -1,16 +1,15 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { DAYS_LONG, dayDate, hours } from '@/format'
 import { asNumber, intRule } from '@/rules'
 
-// S3 My free time: the minutes I can spend on tasks each day of this week (US6, decisions 1 and 3).
+// S3 My free time: the minutes I can spend on tasks each day of this week (US6, decisions 1 and 3). A card on
+// the Members & free time page since U1; saving keeps you on the page.
 const week = useWeekStore()
-const router = useRouter()
 
 const minutes = ref([])
 const saved = ref(false)
@@ -18,10 +17,16 @@ const prefilledFrom = ref(null)
 const loading = ref(true)
 const busy = ref(false)
 const error = ref('')
+const justSaved = ref(false)
+// an edit after saving hides the "saved" note
+watch(minutes, () => (justSaved.value = false), { deep: true })
 
 onMounted(async () => {
   await week.load()
-  if (!week.current) return router.replace({ name: 'week' })
+  if (!week.current) {
+    loading.value = false
+    return
+  }
   try {
     const mine = await api.myAvailability(week.current.id)
     minutes.value = [...mine.free_min]
@@ -49,10 +54,13 @@ function setAvailable(day, available) {
 async function save() {
   busy.value = true
   error.value = ''
+  justSaved.value = false
   try {
     await api.saveMyAvailability(week.current.id, minutes.value.map(Number))
+    saved.value = true
+    prefilledFrom.value = null
+    justSaved.value = true
     await week.refresh()
-    router.push({ name: 'week' })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -62,17 +70,24 @@ async function save() {
 </script>
 
 <template>
-  <PageHeader title="My free time">
-    The minutes you can spend on household tasks each day (60 = 1 hour). A day at 0 means you're not available:
-    you get no tasks that day. On other days the plan can go over your time only if the week is overloaded.
-  </PageHeader>
-
-  <v-card class="pa-5">
+  <v-card id="free-time" class="pa-5">
+    <h2 class="text-title-large mb-1">My free time</h2>
+    <p class="text-body-medium text-secondary mb-4">
+      The minutes you can spend on household tasks each day (60 = 1 hour). A day at 0 means you're not available:
+      you get no tasks that day. On other days the plan can go over your time only if the week is overloaded.
+    </p>
 
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading your free time" />
 
+    <EmptyState v-else-if="!week.current" title="No week started yet." icon="mdi-calendar-blank-outline">
+      You can enter your free time once an admin starts the week.
+    </EmptyState>
+
     <template v-else-if="minutes.length">
-      <v-alert v-if="!saved && prefilledFrom" type="info" variant="tonal" class="mb-4" role="status">
+      <v-alert v-if="justSaved" type="success" variant="tonal" class="mb-4" role="status">
+        Free time saved for this week.
+      </v-alert>
+      <v-alert v-else-if="!saved && prefilledFrom" type="info" variant="tonal" class="mb-4" role="status">
         Copied from the week of {{ prefilledLabel }}. Check it and save it for this week.
       </v-alert>
       <v-alert v-else-if="!saved" type="info" variant="tonal" class="mb-4" role="status">
@@ -104,7 +119,6 @@ async function save() {
         <div class="d-flex align-center flex-wrap ga-3 mt-4">
           <span aria-live="polite">Total: {{ hours(total) }} this week</span>
           <v-spacer />
-          <v-btn variant="text" :to="{ name: 'week' }">Back</v-btn>
           <v-btn v-if="editable" type="submit" color="primary" variant="flat" :disabled="!valid" :loading="busy">Save for this week</v-btn>
         </div>
       </v-form>

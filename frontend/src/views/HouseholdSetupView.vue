@@ -41,6 +41,10 @@ async function logout() {
 <template>
   <v-main class="bg-background">
     <v-container class="py-10" style="max-width: 860px">
+      <div class="d-flex align-center ga-2 mb-6">
+        <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="20" /></span>
+        <span class="text-title-medium font-weight-bold">Equity tasks</span>
+      </div>
       <PageHeader :title="`Hi ${session.user?.display_name}, set up your household`">
         <template #actions><v-btn variant="text" color="secondary" @click="logout">Log out</v-btn></template>
         Create a new household, or join one someone has already created.
@@ -77,3 +81,16 @@ async function logout() {
     </v-container>
   </v-main>
 </template>
+
+<style scoped>
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgb(var(--v-theme-primary));
+  color: #fff;
+}
+</style>

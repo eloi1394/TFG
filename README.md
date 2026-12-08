@@ -19,7 +19,7 @@ demo accounts), see [INSTALL.md](INSTALL.md).
 | `backend/scripts/seed_demo.py` | Demo households and accounts (see [INSTALL.md](INSTALL.md)); `--reset` puts them back |
 | `Dockerfile`, `docker-compose.yml` | One image: Node builds the frontend, Python serves it and the API |
 | `backend/tests/` | pytest tests (see below) |
-| `frontend/src/` | Vue 3 + Vuetify app: `views/` (one per screen), `components/` (`ui/`: shared building blocks), `stores/` (Pinia), `theme.js` (colours and fonts), `api.js`, `router.js` |
+| `frontend/src/` | Vue 3 + Vuetify app: `views/` (one per page), `components/` (`ui/`: shared building blocks), `stores/` (Pinia), `theme.js` (colours and fonts), `navigation.js` (the menu), `router.js`, `api.js` |
 | `frontend/tests/` | Vitest tests of the theme and the shared components |
 | `e2e/` | Browser scenario: two people run a whole week in Chrome |
 | `spikes/` | Throwaway experiments: CP-SAT spike, worked examples, browser test of the prototype |
@@ -91,12 +91,13 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 
 ### Frontend tests
 
-From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 70 tests in seconds).
+From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 100 tests in seconds).
 
 | File | What it checks |
 |---|---|
 | `tests/theme.spec.js` | Every colour pair of `src/theme.js` used for text reaches 4.5:1 (shapes 3:1): NF4 |
 | `tests/components.spec.js` | The shared components of `src/components/ui/`: text, screen reader labels, events |
+| `tests/router.spec.js` | Every page, the redirects of the routes before U1, the menu entries, who may open what |
 
 ### Browser scenario
 

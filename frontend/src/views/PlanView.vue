@@ -27,7 +27,10 @@ const error = ref('')
 
 onMounted(async () => {
   await week.load()
-  if (!week.current) return router.replace({ name: 'week' })
+  if (!week.current) {
+    loading.value = false
+    return
+  }
   if (route.query.generate && canGenerate.value) {
     router.replace({ name: 'plan' }) // a reload doesn't generate again
     await generate()
@@ -109,7 +112,7 @@ async function closeWeek() {
   try {
     const id = await week.close()
     closeDialog.value = false
-    router.push({ name: 'results', params: { id } })
+    router.push({ name: 'week-results', params: { weekId: id } })
   } catch (e) {
     closeError.value = errorMessage(e)
   } finally {
@@ -138,6 +141,18 @@ async function confirm() {
 
 <template>
   <v-progress-linear v-if="loading && !generating" indeterminate aria-label="Loading the plan" />
+
+  <template v-else-if="!week.current">
+    <PageHeader title="Plan" />
+    <v-card class="pa-5">
+      <EmptyState title="No week started yet." icon="mdi-calendar-blank-outline">
+        The plan is made for a week: an admin starts it on the dashboard.
+        <template #actions>
+          <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Go to the dashboard</v-btn>
+        </template>
+      </EmptyState>
+    </v-card>
+  </template>
 
   <!-- S5 Generating -->
   <v-card v-else-if="generating" class="pa-8 text-center" role="status" aria-live="polite">
@@ -174,7 +189,7 @@ async function confirm() {
         <template #actions>
           <v-btn v-if="canGenerate && week.setup?.ready_to_generate" color="primary" variant="flat"
                  prepend-icon="mdi-auto-fix" @click="generate">Generate plan</v-btn>
-          <v-btn :to="{ name: 'week' }" color="primary" variant="tonal">Back to the week setup</v-btn>
+          <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Back to the week setup</v-btn>
         </template>
       </EmptyState>
     </v-card>
@@ -196,7 +211,7 @@ async function confirm() {
               {{ p.pinned_user_id ? "Edit the task's days or pin" : "Edit the task's days" }}
             </v-btn>
             <v-btn v-if="p.pinned_user_id === me || (!p.pinned_user_id && inWeek)" size="small" variant="tonal"
-                   prepend-icon="mdi-clock-edit-outline" :to="{ name: 'availability' }">Change my free time</v-btn>
+                   prepend-icon="mdi-clock-edit-outline" :to="{ name: 'members', hash: '#free-time' }">Change my free time</v-btn>
             <span v-if="p.pinned_user_id && p.pinned_user_id !== me" class="text-body-small text-secondary align-self-center">
               or ask {{ nameOf(p.pinned_user_id) }} to change their free time
             </span>
@@ -207,7 +222,7 @@ async function confirm() {
         </v-list-item>
       </v-list>
       <div class="d-flex flex-wrap ga-2">
-        <v-btn :to="{ name: 'week' }" variant="tonal">Back to the week setup</v-btn>
+        <v-btn :to="{ name: 'dashboard' }" variant="tonal">Back to the week setup</v-btn>
         <v-btn v-if="canGenerate" variant="text" prepend-icon="mdi-refresh" @click="generate">Try again</v-btn>
       </div>
     </v-card>
@@ -286,7 +301,7 @@ async function confirm() {
             {{ plan.overloaded ? 'Confirm anyway' : 'Confirm plan' }}
           </v-btn>
           <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="generate">Generate again</v-btn>
-          <v-btn variant="text" :to="{ name: 'week' }">Edit tasks or free time</v-btn>
+          <v-btn variant="text" :to="{ name: 'dashboard' }">Edit tasks or free time</v-btn>
         </div>
         <p class="text-body-small text-secondary mt-2">
           Changing the tasks, free time or split discards this plan.

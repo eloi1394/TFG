@@ -9,7 +9,7 @@ import MyTasks from '@/components/MyTasks.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
-// "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
+// Dashboard (U1; U3 rebuilds it after sketch 1). Until then: "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
 // S9 + S10 My tasks once the plan is confirmed. The plan itself (S5-S8, S11) is PlanView.
 const session = useSessionStore()
 const week = useWeekStore()
@@ -72,7 +72,7 @@ async function start(copyTasks, thenEditTasks) {
   <v-card v-if="lastClosed" class="pa-5 mb-4">
     <h2 class="text-title-large mb-1">Last week</h2>
     <p class="text-body-medium mb-3">The week of {{ formatDate(lastClosed.start_date) }} is closed.</p>
-    <v-btn :to="{ name: 'results', params: { id: lastClosed.id } }" color="primary" variant="tonal"
+    <v-btn :to="{ name: 'week-results', params: { weekId: lastClosed.id } }" color="primary" variant="tonal"
            prepend-icon="mdi-chart-bar">
       See its results
     </v-btn>
@@ -135,7 +135,7 @@ async function start(copyTasks, thenEditTasks) {
               </template>
             </v-list-item>
           </v-list>
-          <v-btn v-if="mine" :to="{ name: 'availability' }" :color="mine.availability_set ? undefined : 'primary'"
+          <v-btn v-if="mine" :to="{ name: 'members', hash: '#free-time' }" :color="mine.availability_set ? undefined : 'primary'"
                  :variant="mine.availability_set ? 'tonal' : 'flat'" prepend-icon="mdi-clock-edit-outline">
             {{ mine.availability_set ? 'Change my free time' : 'Set my free time' }}
           </v-btn>
@@ -154,7 +154,7 @@ async function start(copyTasks, thenEditTasks) {
           <p class="text-body-medium mb-3">Tolerance ± {{ setup.tolerance_pct }} %</p>
           <p class="text-body-small text-secondary">
             Follows the household's split until the plan is confirmed.
-            <router-link v-if="session.isAdmin" :to="{ name: 'household' }">Change it</router-link>
+            <router-link v-if="session.isAdmin" :to="{ name: 'members' }">Change it</router-link>
           </p>
         </v-card>
       </v-col>
@@ -212,7 +212,7 @@ async function start(copyTasks, thenEditTasks) {
     <PageHeader :title="`Week of ${startDate}`">
       <template #meta><v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip></template>
       <template #actions>
-        <v-btn v-if="lastClosed" :to="{ name: 'results', params: { id: lastClosed.id } }" variant="text"
+        <v-btn v-if="lastClosed" :to="{ name: 'week-results', params: { weekId: lastClosed.id } }" variant="text"
                prepend-icon="mdi-chart-bar">Last week's results</v-btn>
         <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-account-group-outline">
           Household week
