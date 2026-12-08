@@ -1,0 +1,78 @@
+/* Global styles of direction B (theme.js has the colours). Fonts are bundled with the app (@fontsource). */
+
+:root {
+  /* Vuetify's typography classes read these two (its default is Roboto) */
+  --v-font-body: Inter, 'Segoe UI', system-ui, sans-serif;
+  --v-font-heading: Inter, 'Segoe UI', system-ui, sans-serif;
+}
+
+.v-application,
+body {
+  font-family: var(--v-font-body);
+}
+
+/* Space Grotesk for page titles and section headings */
+h1,
+h2,
+.text-display-large,
+.text-display-medium,
+.text-display-small,
+.text-headline-large,
+.text-headline-medium,
+.text-headline-small,
+.text-title-large {
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif !important;
+  letter-spacing: -0.01em;
+}
+
+h1,
+h2 {
+  color: rgb(var(--v-theme-on-surface));
+}
+
+/* links in text: indigo and underlined, so they're not told apart by colour alone */
+.v-main a:not(.v-btn) {
+  color: rgb(var(--v-theme-primary));
+  font-weight: 600;
+}
+
+.font-weight-semibold {
+  font-weight: 600 !important;
+}
+
+/* Text only for screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Visible keyboard focus everywhere (NF4) */
+:focus-visible {
+  outline: 3px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Warning banners on the amber note tint of the design (TINTS.warning in theme.js) instead of Vuetify's
+   brownish mix; the warning icon on it is 5.6:1 */
+.v-alert--variant-tonal.text-warning {
+  background: #fdf1d8;
+}
+.v-alert--variant-tonal.text-warning .v-alert__underlay {
+  opacity: 0;
+}
+.v-alert--variant-tonal.text-warning .v-alert__content {
+  color: #4d3300;
+}

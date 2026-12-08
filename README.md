@@ -19,7 +19,8 @@ demo accounts), see [INSTALL.md](INSTALL.md).
 | `backend/scripts/seed_demo.py` | Demo households and accounts (see [INSTALL.md](INSTALL.md)); `--reset` puts them back |
 | `Dockerfile`, `docker-compose.yml` | One image: Node builds the frontend, Python serves it and the API |
 | `backend/tests/` | pytest tests (see below) |
-| `frontend/src/` | Vue 3 + Vuetify app: `views/` (one per screen), `components/`, `stores/` (Pinia), `api.js`, `router.js` |
+| `frontend/src/` | Vue 3 + Vuetify app: `views/` (one per screen), `components/` (`ui/`: shared building blocks), `stores/` (Pinia), `theme.js` (colours and fonts), `api.js`, `router.js` |
+| `frontend/tests/` | Vitest tests of the theme and the shared components |
 | `e2e/` | Browser scenario: two people run a whole week in Chrome |
 | `spikes/` | Throwaway experiments: CP-SAT spike, worked examples, browser test of the prototype |
 
@@ -76,7 +77,7 @@ changes by ticking; a closed week never changes.
 
 ## Tests
 
-From `backend/`: `../.venv/Scripts/python -m pytest` (about 180 tests, under 2 minutes; the solver runs with 2
+From `backend/`: `../.venv/Scripts/python -m pytest` (about 160 tests, under 2 minutes; the solver runs with 2
 workers in tests, `TFG_SOLVER_WORKERS`).
 
 | File | What it checks |
@@ -87,6 +88,15 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 | `test_rules.py` | The rules of CA2 section 2.3.4: which test checks each one (and the tests no other file has) |
 | `test_seed_demo.py` | The demo data: runs twice without errors; each demo week gives its expected outcome |
 | `test_permissions.py` | Every endpoint against: not logged in, no household, non-admin, another household. Fails if a new endpoint isn't added to the sweep |
+
+### Frontend tests
+
+From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 70 tests in seconds).
+
+| File | What it checks |
+|---|---|
+| `tests/theme.spec.js` | Every colour pair of `src/theme.js` used for text reaches 4.5:1 (shapes 3:1): NF4 |
+| `tests/components.spec.js` | The shared components of `src/components/ui/`: text, screen reader labels, events |
 
 ### Browser scenario
 

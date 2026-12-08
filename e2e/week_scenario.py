@@ -66,6 +66,8 @@ def set_free_time(page, minutes):
 def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
     page.get_by_role("button", name="Add a task").click()
     dialog = page.get_by_role("dialog")
+    # The dialog focuses Name itself once it has opened; typing before that can land the next field's text in Name.
+    expect(dialog.get_by_label("Name")).to_be_focused()
     dialog.get_by_label("Name").fill(name)
     dialog.get_by_label("Duration").fill(str(minutes))
     if every_day:

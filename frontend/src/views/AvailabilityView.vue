@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { DAYS_LONG, dayDate, hours } from '@/format'
 import { asNumber, intRule } from '@/rules'
 
@@ -61,12 +62,12 @@ async function save() {
 </script>
 
 <template>
-  <v-card class="pa-5" elevation="1">
-    <h1 class="text-title-large mb-1">My free time</h1>
-    <p class="text-body-medium text-medium-emphasis mb-4">
-      The minutes you can spend on household tasks each day (60 = 1 hour). A day at 0 means you're not available:
-      you get no tasks that day. On other days the plan can go over your time only if the week is overloaded.
-    </p>
+  <PageHeader title="My free time">
+    The minutes you can spend on household tasks each day (60 = 1 hour). A day at 0 means you're not available:
+    you get no tasks that day. On other days the plan can go over your time only if the week is overloaded.
+  </PageHeader>
+
+  <v-card class="pa-5">
 
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading your free time" />
 
@@ -86,7 +87,7 @@ async function save() {
         <v-row v-for="(name, day) in DAYS_LONG" :key="name" dense align="center">
           <v-col cols="12" sm="4">
             <span class="font-weight-medium">{{ name }}</span>
-            <span class="text-medium-emphasis ml-2">{{ dates[day] }}</span>
+            <span class="text-secondary ml-2">{{ dates[day] }}</span>
           </v-col>
           <v-col cols="7" sm="5">
             <v-text-field v-model.number="minutes[day]" type="number" min="0" max="1440" step="15"
@@ -104,7 +105,7 @@ async function save() {
           <span aria-live="polite">Total: {{ hours(total) }} this week</span>
           <v-spacer />
           <v-btn variant="text" :to="{ name: 'week' }">Back</v-btn>
-          <v-btn v-if="editable" type="submit" color="primary" :disabled="!valid" :loading="busy">Save for this week</v-btn>
+          <v-btn v-if="editable" type="submit" color="primary" variant="flat" :disabled="!valid" :loading="busy">Save for this week</v-btn>
         </div>
       </v-form>
     </template>
