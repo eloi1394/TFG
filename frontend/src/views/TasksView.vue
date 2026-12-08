@@ -23,7 +23,10 @@ const error = ref('')
 
 onMounted(async () => {
   await week.load()
-  if (!week.current) return router.replace({ name: 'week' })
+  if (!week.current) {
+    loading.value = false
+    return
+  }
   await reload()
   // S7 quick fix "Edit the task" opens its editor straight away
   const toEdit = tasks.value.find((t) => t.id === Number(route.query.edit))
@@ -134,6 +137,13 @@ async function confirmDelete() {
     <PlanDiscardWarning v-if="canEdit" />
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading the tasks" />
 
+    <EmptyState v-else-if="!week.current" title="No week started yet." icon="mdi-calendar-blank-outline">
+      The tasks belong to a week: they can be added once an admin starts it on the dashboard.
+      <template #actions>
+        <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Go to the dashboard</v-btn>
+      </template>
+    </EmptyState>
+
     <template v-else>
       <EmptyState v-if="!tasks.length" title="No tasks yet." icon="mdi-format-list-checks">
         <span v-if="canEdit">Add the household's tasks for this week.</span>
@@ -157,7 +167,7 @@ async function confirmDelete() {
       <div class="d-flex align-center">
         <span>Total: <strong>{{ hours(totalMin) }}</strong> of tasks this week</span>
         <v-spacer />
-        <v-btn variant="text" :to="{ name: 'week' }">Back to the week</v-btn>
+        <v-btn variant="text" :to="{ name: 'dashboard' }">Back to the dashboard</v-btn>
       </div>
       <p v-if="!canEdit && week.current?.status === 'draft'" class="text-body-small text-secondary mt-2">
         Only an admin can change the tasks.

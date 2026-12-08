@@ -1,9 +1,10 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, errorMessage } from '@/api'
 import { DAYS, formatDate, hours, pct } from '@/format'
 import { useMemberColors } from '@/memberColors'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import MemberAvatar from '@/components/ui/MemberAvatar.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ProgressRing from '@/components/ui/ProgressRing.vue'
@@ -11,20 +12,37 @@ import StatCard from '@/components/ui/StatCard.vue'
 
 // S13 Week results (US25, UC3 step 5): per member completion %, minutes planned vs done and drift from the
 // agreed split; the missed tasks; the overloaded mark. Calculated by the server, never stored.
+// /results/:weekId shows one week; /results the most recent closed week (U7 adds the history).
 const route = useRoute()
 const week = ref(null)
 const results = ref(null)
 const error = ref('')
+const noClosedWeek = ref(false)
 const colorOf = useMemberColors()
 
-onMounted(async () => {
+async function load(weekId) {
+  week.value = null
+  results.value = null
+  error.value = ''
+  noClosedWeek.value = false
   try {
-    const id = Number(route.params.id)
+    let id = weekId ? Number(weekId) : null
+    if (!id) {
+      const closed = (await api.weeks()).filter((w) => w.status === 'closed')
+      closed.sort((a, b) => b.start_date.localeCompare(a.start_date))
+      if (!closed.length) {
+        noClosedWeek.value = true
+        return
+      }
+      id = closed[0].id
+    }
     ;[week.value, results.value] = await Promise.all([api.week(id), api.results(id)])
   } catch (e) {
     error.value = errorMessage(e)
   }
-})
+}
+// the same page is reused between /results and /results/:weekId, so follow the address
+watch(() => route.params.weekId, load, { immediate: true })
 
 const closed = computed(() => results.value?.status === 'closed')
 
@@ -41,6 +59,16 @@ function driftNote(m) {
 
 <template>
   <v-alert v-if="error" type="error" variant="tonal" role="alert">{{ error }}</v-alert>
+
+  <template v-else-if="noClosedWeek">
+    <PageHeader title="Results" />
+    <v-card class="pa-5">
+      <EmptyState title="No results yet." icon="mdi-chart-donut">
+        A week's results appear here once an admin closes it.
+      </EmptyState>
+    </v-card>
+  </template>
+
   <v-progress-linear v-else-if="!results" indeterminate aria-label="Loading the results" />
 
   <template v-else>
@@ -105,7 +133,7 @@ function driftNote(m) {
       </v-list>
     </v-card>
 
-    <v-btn :to="{ name: 'week' }" color="primary" variant="tonal" class="mt-4">Back to this week</v-btn>
+    <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal" class="mt-4">Back to the dashboard</v-btn>
   </template>
 </template>
 

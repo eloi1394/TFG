@@ -1,24 +1,28 @@
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useSessionStore } from '@/stores/session'
 import { useMemberColors } from '@/memberColors'
+import { NAV_LINKS, isCurrent } from '@/navigation'
 import MemberAvatar from '@/components/ui/MemberAvatar.vue'
 
-// Frame of every screen once someone is in a household: a white top bar with the household, the main
-// navigation as pills and the user; then the page on the lavender background. U1 adds the other pages.
+// Frame of every page once someone is in a household (U1, decision 2026-12-08: the sketches' side menu):
+// - desktop: a sidebar with the household, the pages and the user's menu
+// - tablet: the same sidebar as a rail of icons
+// - phone: a slim top bar (household, user's menu) and a bottom bar with the main pages; the rest under "More"
 const session = useSessionStore()
+const route = useRoute()
 const router = useRouter()
+const { xs, mdAndUp } = useDisplay()
 const colorOf = useMemberColors()
-const { xs } = useDisplay()
 const myColor = computed(() => colorOf(session.user?.id))
+const roleLabel = computed(() => (session.isAdmin ? 'Admin' : 'Member'))
 
-const links = [
-  { title: 'Home', to: { name: 'home' }, icon: 'mdi-home-outline' },
-  { title: 'This week', to: { name: 'week' }, icon: 'mdi-calendar-week' },
-  { title: 'Household', to: { name: 'household' }, icon: 'mdi-account-group-outline' },
-]
+const current = (link) => isCurrent(link, route.name)
+const phoneLinks = NAV_LINKS.filter((l) => l.phone)
+const moreLinks = NAV_LINKS.filter((l) => !l.phone)
+const moreActive = computed(() => moreLinks.some(current))
 
 async function logout() {
   await session.logout()
@@ -27,71 +31,149 @@ async function logout() {
 </script>
 
 <template>
-  <v-app-bar color="surface" flat border="b" height="64">
-    <div class="d-flex align-center ga-2 ga-sm-3 px-2 px-sm-4 w-100 shell">
-      <div class="d-flex align-center ga-2 mr-2">
-        <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="18" /></span>
-        <span class="text-title-medium font-weight-bold brand-name d-none d-sm-inline">{{ session.household.name }}</span>
+  <!-- desktop and tablet: sidebar (a rail of icons on tablets) -->
+  <v-navigation-drawer v-if="!xs" permanent :rail="!mdAndUp" :width="256" :rail-width="76" color="surface"
+                       border="e">
+    <div class="d-flex align-center ga-3" :class="mdAndUp ? 'px-5 py-5' : 'justify-center py-5'">
+      <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="20" /></span>
+      <div v-if="mdAndUp" class="min-w-0">
+        <p class="text-body-small text-secondary">Equity tasks</p>
+        <p class="text-title-medium font-weight-bold brand-name text-truncate">{{ session.household.name }}</p>
       </div>
+    </div>
 
-      <nav aria-label="Main" class="d-flex ga-1 nav">
-        <v-btn v-for="link in links" :key="link.title" :to="link.to" :prepend-icon="xs ? undefined : link.icon" exact
-               variant="text" color="secondary" active-color="primary" class="nav-link">
-          {{ link.title }}
-        </v-btn>
-      </nav>
+    <nav aria-label="Main">
+      <v-list nav class="px-3">
+        <v-list-item v-for="link in NAV_LINKS" :key="link.name" :to="{ name: link.name }" :prepend-icon="link.icon"
+                     :title="mdAndUp ? link.title : undefined" :active="current(link)"
+                     :aria-current="current(link) ? 'page' : undefined"
+                     :aria-label="mdAndUp ? undefined : link.title" rounded="pill" class="nav-item mb-1" />
+      </v-list>
+    </nav>
 
+    <template #append>
+      <v-menu location="top start">
+        <template #activator="{ props }">
+          <button v-bind="props" class="user-button d-flex align-center ga-3 w-100"
+                  :class="mdAndUp ? 'px-5 py-4' : 'justify-center py-4'" aria-label="Account menu">
+            <MemberAvatar :name="session.user.display_name" :color="myColor" :size="36" />
+            <span v-if="mdAndUp" class="text-left min-w-0">
+              <span class="d-block font-weight-semibold text-truncate">{{ session.user.display_name }}</span>
+              <span class="d-block text-body-small text-secondary">{{ roleLabel }}</span>
+            </span>
+          </button>
+        </template>
+        <v-list density="comfortable" bg-color="surface" min-width="200">
+          <v-list-item v-if="!mdAndUp" :title="session.user.display_name" :subtitle="roleLabel" />
+          <v-list-item prepend-icon="mdi-logout" title="Log out" @click="logout" />
+        </v-list>
+      </v-menu>
+    </template>
+  </v-navigation-drawer>
+
+  <!-- phone: slim top bar -->
+  <v-app-bar v-if="xs" color="surface" flat border="b" height="56">
+    <div class="d-flex align-center ga-2 px-3 w-100 min-w-0">
+      <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="18" /></span>
+      <span class="text-title-medium font-weight-bold brand-name text-truncate">{{ session.household.name }}</span>
       <v-spacer />
-      <MemberAvatar v-if="session.user && !xs" :name="session.user.display_name" :color="myColor" :size="32" />
-      <span class="text-body-medium font-weight-medium d-none d-sm-inline">{{ session.user.display_name }}</span>
-      <v-btn v-if="xs" icon="mdi-logout" variant="text" color="secondary" size="small" aria-label="Log out"
-             @click="logout" />
-      <v-btn v-else variant="text" color="secondary" @click="logout">Log out</v-btn>
+      <v-menu location="bottom end">
+        <template #activator="{ props }">
+          <button v-bind="props" class="user-button rounded-circle" aria-label="Account menu">
+            <MemberAvatar :name="session.user.display_name" :color="myColor" :size="34" />
+          </button>
+        </template>
+        <v-list density="comfortable" bg-color="surface" min-width="200">
+          <v-list-item :title="session.user.display_name" :subtitle="roleLabel" />
+          <v-list-item prepend-icon="mdi-logout" title="Log out" @click="logout" />
+        </v-list>
+      </v-menu>
     </div>
   </v-app-bar>
 
+  <!-- phone: bottom bar -->
+  <v-bottom-navigation v-if="xs" grow color="primary" bg-color="surface" border="t" elevation="0" height="64"
+                       tag="nav" aria-label="Main">
+    <v-btn v-for="link in phoneLinks" :key="link.name" :to="{ name: link.name }" :active="current(link)"
+           :aria-current="current(link) ? 'page' : undefined" class="bottom-item">
+      <v-icon :icon="link.icon" aria-hidden="true" />
+      <span>{{ link.short ?? link.title }}</span>
+    </v-btn>
+    <v-menu location="top end">
+      <template #activator="{ props }">
+        <v-btn v-bind="props" :active="moreActive" class="bottom-item">
+          <v-icon icon="mdi-dots-horizontal" aria-hidden="true" />
+          <span>More</span>
+        </v-btn>
+      </template>
+      <v-list density="comfortable" bg-color="surface" min-width="200">
+        <v-list-item v-for="link in moreLinks" :key="link.name" :to="{ name: link.name }" :prepend-icon="link.icon"
+                     :title="link.title" :active="current(link)" color="primary" />
+      </v-list>
+    </v-menu>
+  </v-bottom-navigation>
+
   <v-main class="bg-background">
-    <v-container class="py-6" style="max-width: 1040px">
+    <v-container class="py-6 py-md-8 px-4 px-md-8" style="max-width: 1100px">
       <router-view />
     </v-container>
   </v-main>
 </template>
 
 <style scoped>
-.shell {
-  max-width: 1200px;
-  margin: 0 auto;
-}
 .brand-mark {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   background: rgb(var(--v-theme-primary));
   color: #fff;
 }
 .brand-name {
   font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
 }
-/* the current page: an indigo pill with white text (12:1), not only a colour change of the text */
-.nav-link.v-btn--active {
-  background: rgb(var(--v-theme-primary));
-  color: #fff !important;
+.min-w-0 {
+  min-width: 0;
 }
-.nav-link.v-btn--active :deep(.v-btn__overlay) {
+/* the current page: an indigo pill with white text (12:1), and aria-current for screen readers */
+.nav-item {
+  color: rgb(var(--v-theme-secondary));
+  font-weight: 600;
+}
+.nav-item :deep(.v-list-item__prepend .v-icon) {
+  opacity: 1; /* on the tablet rail the icons are all there is to read */
+}
+.nav-item.v-list-item--active {
+  background: rgb(var(--v-theme-primary));
+  color: #fff;
+}
+.nav-item.v-list-item--active :deep(.v-list-item__overlay) {
   opacity: 0;
 }
-@media (max-width: 599px) {
-  .nav-link {
-    padding: 0 10px !important;
-    min-width: 0 !important;
-  }
+.user-button {
+  border: 0;
+  border-top: 1px solid #dad7ee;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
 }
-/* on narrow screens the navigation scrolls sideways instead of wrapping (U1 adds a bottom bar on phones) */
-.nav {
-  overflow-x: auto;
-  min-width: 0;
+.v-app-bar .user-button {
+  border-top: 0;
+}
+.user-button:hover {
+  background: #f7f6fc;
+}
+.bottom-item {
+  font-size: 0.75rem;
+  text-transform: none;
+  letter-spacing: 0;
+  min-width: 0 !important;
+}
+.bottom-item:not(.v-btn--active) {
+  color: rgb(var(--v-theme-secondary)) !important;
 }
 </style>

@@ -55,12 +55,21 @@ def sign_up(page, name, email):
     expect(page).to_have_url(f"{BASE}/household/setup")
 
 
-def set_free_time(page, minutes):
-    page.goto(f"{BASE}/week/availability")
+def nav(page, name):
+    """Go to a page with the main navigation (the sidebar at this window size)."""
+    page.get_by_role("navigation", name="Main").get_by_role("link", name=name, exact=True).click()
+
+
+def set_free_time(page, minutes, old_address=False):
+    if old_address:                            # the address before U1 still works: it redirects
+        page.goto(f"{BASE}/week/availability")
+        expect(page).to_have_url(f"{BASE}/members")
+    else:
+        nav(page, "Members & free time")
     for day, value in zip(("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"), minutes):
         page.get_by_label(f"{day}, minutes").fill(str(value))
     page.get_by_role("button", name="Save for this week").click()
-    expect(page).to_have_url(f"{BASE}/week")
+    expect(page.get_by_text("Free time saved for this week.")).to_be_visible()
 
 
 def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
@@ -96,6 +105,8 @@ with sync_playwright() as p:
     sign_up(eloi, "Eloi", f"eloi.{RUN}@example.com")
     eloi.get_by_label("Household name").fill("Scenario home")
     eloi.get_by_role("button", name="Create household").click()
+    expect(eloi).to_have_url(f"{BASE}/")
+    nav(eloi, "Household")
     code = eloi.get_by_test_id("join-code").inner_text()
     sign_up(gisela, "Gisela", f"gisela.{RUN}@example.com")
     gisela.get_by_label("Join code").fill(code)
@@ -104,7 +115,7 @@ with sync_playwright() as p:
     step("Eloi created the household and Gisela joined it")
 
     # --- split 60 / 40 ± 5
-    eloi.goto(f"{BASE}/household")
+    nav(eloi, "Members & free time")
     eloi.get_by_label("Eloi's share").fill("60")
     eloi.get_by_label("Gisela's share").fill("40")
     eloi.get_by_role("button", name="Save split").click()
@@ -112,9 +123,9 @@ with sync_playwright() as p:
     step("split saved")
 
     # --- start the week, add the tasks of the CA2 worked examples
-    eloi.goto(f"{BASE}/week")
+    nav(eloi, "Dashboard")
     eloi.get_by_role("button", name="Start the week").click()
-    expect(eloi).to_have_url(f"{BASE}/week/tasks")
+    expect(eloi).to_have_url(f"{BASE}/tasks")
     add_task(eloi, "Cooking", 30, every_day=True)
     add_task(eloi, "Dishes", 15, every_day=True)
     add_task(eloi, "Laundry", 45, every_day=False)
@@ -125,8 +136,9 @@ with sync_playwright() as p:
 
     # --- free time: Eloi away Monday to Wednesday, Gisela not on Saturday
     set_free_time(eloi, [0, 0, 0, 60, 60, 120, 120])
-    set_free_time(gisela, [30, 30, 30, 30, 30, 0, 120])
-    eloi.reload()
+    set_free_time(gisela, [30, 30, 30, 30, 30, 0, 120], old_address=True)
+    nav(eloi, "Dashboard")
+    nav(gisela, "Dashboard")
     expect(eloi.get_by_text("Everything is ready to generate the plan.")).to_be_visible()
     expect(gisela.get_by_role("link", name="Generate plan")).to_have_count(0)   # only admins generate
     step("both set their free time; only the admin can generate")
@@ -146,12 +158,12 @@ with sync_playwright() as p:
     step("impossible week explained by name; the quick fix opened the task")
 
     # --- overloaded week (S6), confirmed anyway (decision 4)
-    eloi.goto(f"{BASE}/week")
+    nav(eloi, "Dashboard")
     eloi.get_by_role("link", name="Generate plan").click()
     expect(eloi.get_by_text("This plan is overloaded")).to_be_visible(timeout=15_000)
     expect(eloi.get_by_text("Gisela: 15 min over on Mon, Tue and Wed, 45 min in total").first).to_be_visible()
     shot(eloi, "3-overloaded")
-    gisela.goto(f"{BASE}/week/plan")                                # members see it before it's confirmed
+    nav(gisela, "Plan")                                             # members see it before it's confirmed
     expect(gisela.get_by_text("an admin of the household will confirm it")).to_be_visible()
     expect(gisela.get_by_role("button", name="Confirm anyway")).to_have_count(0)
     eloi.get_by_role("button", name="Confirm anyway").click()
@@ -160,11 +172,11 @@ with sync_playwright() as p:
     step("overloaded plan shown with who is over and when; confirmed anyway")
 
     # --- running the week: each ticks only their own tasks
-    eloi.goto(f"{BASE}/week")
+    nav(eloi, "Dashboard")
     expect(eloi.get_by_text("Your week")).to_be_visible()
     eloi.get_by_role("checkbox").first.check()
     expect(eloi.get_by_text("done by you")).to_have_count(1)
-    gisela.goto(f"{BASE}/week")
+    nav(gisela, "Dashboard")
     gisela_tasks = gisela.get_by_role("checkbox")
     expect(gisela_tasks.first).to_be_visible()
     gisela_tasks.first.check()
@@ -173,18 +185,18 @@ with sync_playwright() as p:
     step("Eloi and Gisela each ticked one of their own tasks")
 
     # --- close the week (admin), results for both
-    eloi.goto(f"{BASE}/week/plan")
+    nav(eloi, "Plan")
     expect(eloi.get_by_text("Done so far")).to_be_visible()
     expect(gisela.get_by_role("button", name="Close week")).to_have_count(0)
     eloi.get_by_role("button", name="Close week").click()
     expect(eloi.get_by_role("dialog").get_by_text("still unticked")).to_be_visible()
     eloi.get_by_role("dialog").get_by_role("button", name="Close week").click()
-    expect(eloi).to_have_url(re.compile(r"/weeks/\d+/results$"))
+    expect(eloi).to_have_url(re.compile(r"/results/\d+$"))
     expect(eloi.get_by_text("Missed tasks")).to_be_visible()
     expect(eloi.get_by_text("Overloaded")).to_be_visible()
     shot(eloi, "5-results")
-    gisela.goto(f"{BASE}/week")
-    gisela.get_by_role("link", name="See its results").click()
+    nav(gisela, "Results")                                          # the most recent closed week
+    expect(gisela).to_have_url(f"{BASE}/results")
     expect(gisela.get_by_text("Missed tasks")).to_be_visible()
     step("week closed; both read the results")
 

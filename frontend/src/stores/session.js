@@ -38,6 +38,11 @@ export const useSessionStore = defineStore('session', {
       this.household = null
       useWeekStore().$reset()
     },
+    // Fetches the household again: members who joined, roles and the split may have changed since the page
+    // loaded (the pages that show them call this when they open).
+    async refreshHousehold() {
+      this.household = await api.myHousehold()
+    },
     async createHousehold(name) {
       this.household = await api.createHousehold(name)
     },
