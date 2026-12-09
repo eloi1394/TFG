@@ -42,12 +42,64 @@ async def test_admin_starts_a_draft_week_with_the_household_split():
     assert (await sam.get("/api/weeks/current")).json()["id"] == week["id"]  # members see it too
 
 
-async def test_only_one_open_week():
+async def test_only_one_week_being_prepared():
     (alex,), _ = await household_with("Alex")
-    first = (await alex.post("/api/weeks")).json()
-    await set_status(first["id"], WeekStatus.confirmed)
+    await alex.post("/api/weeks")
     response = await alex.post("/api/weeks")
     assert response.status_code == 409 and response.json() == {"detail": "WEEK_ALREADY_OPEN"}
+
+
+# --- the next week can be prepared while one runs (U2) ---
+
+async def test_the_next_week_can_be_started_while_one_runs():
+    (alex, sam), _ = await household_with("Alex", "Sam")
+    running = (await alex.post("/api/weeks", json={})).json()
+    await alex.post(f"/api/weeks/{running['id']}/tasks",
+                    json={"name": "Cooking", "duration_min": 30, "frequency": "each_day", "days": [0, 1, 2, 3, 4, 5, 6]})
+    await set_status(running["id"], WeekStatus.confirmed)
+    response = await alex.post("/api/weeks", json={"copy_last_week_tasks": True})
+    assert response.status_code == 201
+    upcoming = response.json()
+    assert upcoming["status"] == "draft"
+    assert date.fromisoformat(upcoming["start_date"]) == date.fromisoformat(running["start_date"]) + timedelta(days=7)
+    assert [t["name"] for t in (await alex.get(f"/api/weeks/{upcoming['id']}/tasks")).json()] == ["Cooking"]
+    # the week in course is still the running one, for everyone
+    for c in (alex, sam):
+        assert (await c.get("/api/weeks/current")).json()["id"] == running["id"]
+    # ... which stays locked, while the next one takes edits
+    locked = await alex.put(f"/api/weeks/{running['id']}/availability/me", json={"free_min": [60] * 7})
+    assert locked.status_code == 409 and locked.json() == {"detail": "WEEK_NOT_DRAFT"}
+    assert (await sam.put(f"/api/weeks/{upcoming['id']}/availability/me", json={"free_min": [60] * 7})).status_code == 200
+
+
+async def test_the_next_week_can_be_confirmed_before_the_running_one_closes():
+    (alex,), _ = await household_with("Alex")
+    running = (await alex.post("/api/weeks")).json()
+    await set_status(running["id"], WeekStatus.confirmed)
+    upcoming = (await alex.post("/api/weeks")).json()
+    await set_status(upcoming["id"], WeekStatus.confirmed)          # two confirmed weeks at once
+    following = await alex.post("/api/weeks")                       # and a third can be prepared
+    assert following.status_code == 201
+    assert (await alex.get("/api/weeks/current")).json()["id"] == running["id"]   # the earliest is in course
+    await set_status(running["id"], WeekStatus.closed)
+    assert (await alex.get("/api/weeks/current")).json()["id"] == upcoming["id"]
+
+
+async def test_a_new_split_and_a_new_member_reach_the_week_being_prepared_not_the_running_one():
+    (alex, sam), ids = await household_with("Alex", "Sam")
+    running = (await alex.post("/api/weeks")).json()
+    await set_status(running["id"], WeekStatus.confirmed)
+    upcoming = (await alex.post("/api/weeks")).json()
+    response = await alex.put("/api/households/me/split", json={"tolerance_pct": 10, "shares": [
+        {"user_id": ids["Alex"], "share_pct": 70}, {"user_id": ids["Sam"], "share_pct": 30}]})
+    assert response.status_code == 200
+    assert sorted(await week_shares(running["id"])) != [30, 70]
+    assert sorted(await week_shares(upcoming["id"])) == [30, 70]
+    code = (await alex.get("/api/households/me")).json()["join_code"]
+    newcomer = await signed_in("new@example.com", "Nia")
+    assert (await newcomer.post("/api/households/join", json={"code": code})).status_code == 200
+    assert len(await week_shares(upcoming["id"])) == 3
+    assert len(await week_shares(running["id"])) == 2
 
 
 async def test_the_next_week_starts_after_the_last_one():

@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
+import WeekPicker from '@/components/WeekPicker.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -23,7 +24,7 @@ const error = ref('')
 
 onMounted(async () => {
   await week.load()
-  if (!week.current) {
+  if (!week.selected) {
     loading.value = false
     return
   }
@@ -31,11 +32,17 @@ onMounted(async () => {
   // S7 quick fix "Edit the task" opens its editor straight away
   const toEdit = tasks.value.find((t) => t.id === Number(route.query.edit))
   if (toEdit && canEdit.value) openEdit(toEdit)
+  // the week picker can switch to another open week
+  watch(() => week.selected?.id, async (id) => {
+    if (!id) return
+    loading.value = true
+    await reload()
+  })
 })
 
 async function reload() {
   try {
-    tasks.value = await api.tasks(week.current.id)
+    tasks.value = await api.tasks(week.selected.id)
     error.value = ''
   } catch (e) {
     error.value = errorMessage(e)
@@ -44,8 +51,8 @@ async function reload() {
   }
 }
 
-const canEdit = computed(() => session.isAdmin && week.current?.status === 'draft')
-const members = computed(() => week.setup?.members ?? [])
+const canEdit = computed(() => session.isAdmin && week.selected?.status === 'draft')
+const members = computed(() => week.selectedSetup?.members ?? [])
 const nameOf = (userId) => members.value.find((m) => m.user_id === userId)?.display_name ?? 'someone'
 const totalMin = computed(() => tasks.value.reduce((sum, t) => sum + t.minutes_per_week, 0))
 
@@ -95,8 +102,8 @@ async function save() {
   formError.value = ''
   const body = { ...draft.value, name: draft.value.name.trim(), duration_min: Number(draft.value.duration_min) }
   try {
-    if (editingId.value) await api.updateTask(week.current.id, editingId.value, body)
-    else await api.createTask(week.current.id, body)
+    if (editingId.value) await api.updateTask(week.selected.id, editingId.value, body)
+    else await api.createTask(week.selected.id, body)
     dialog.value = false
     await reload()
     await week.refresh()
@@ -113,7 +120,7 @@ const deleteTitle = computed(() => `Delete "${toDelete.value?.name ?? ''}"?`)
 
 async function confirmDelete() {
   try {
-    await api.deleteTask(week.current.id, toDelete.value.id)
+    await api.deleteTask(week.selected.id, toDelete.value.id)
     toDelete.value = null
     await reload()
     await week.refresh()
@@ -131,13 +138,14 @@ async function confirmDelete() {
     </template>
     Duration counts hands-on minutes only. The planner gives each occurrence to one person on one of its days.
   </PageHeader>
+  <WeekPicker />
 
   <v-card class="pa-5">
 
     <PlanDiscardWarning v-if="canEdit" />
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading the tasks" />
 
-    <EmptyState v-else-if="!week.current" title="No week started yet." icon="mdi-calendar-blank-outline">
+    <EmptyState v-else-if="!week.selected" title="No week started yet." icon="mdi-calendar-blank-outline">
       The tasks belong to a week: they can be added once an admin starts it on the dashboard.
       <template #actions>
         <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Go to the dashboard</v-btn>
@@ -169,7 +177,7 @@ async function confirmDelete() {
         <v-spacer />
         <v-btn variant="text" :to="{ name: 'dashboard' }">Back to the dashboard</v-btn>
       </div>
-      <p v-if="!canEdit && week.current?.status === 'draft'" class="text-body-small text-secondary mt-2">
+      <p v-if="!canEdit && week.selected?.status === 'draft'" class="text-body-small text-secondary mt-2">
         Only an admin can change the tasks.
       </p>
     </template>

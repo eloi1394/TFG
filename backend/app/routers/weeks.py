@@ -23,8 +23,8 @@ async def list_weeks(session: AsyncSession = Depends(get_async_session), me: Mem
 @router.post("", response_model=WeekRead, status_code=status.HTTP_201_CREATED)
 async def start_week(body: WeekStart | None = None, session: AsyncSession = Depends(get_async_session),
                      me: Membership = Depends(require_admin)):
-    """Admins only (S1). Starts a draft week on the coming Monday, optionally with last week's tasks (US10).
-    409 WEEK_ALREADY_OPEN."""
+    """Admins only (S1). Starts a draft week on the coming Monday (or the Monday after the last week), optionally
+    with last week's tasks (US10); also while another week runs. 409 WEEK_ALREADY_OPEN if one is being prepared."""
     week = await service.start_week(session, me.household)
     if body is not None and body.copy_last_week_tasks:
         await tasks.copy_tasks_from_previous_week(session, week)
@@ -35,8 +35,9 @@ async def start_week(body: WeekStart | None = None, session: AsyncSession = Depe
 @router.get("/current", response_model=WeekRead | None)
 async def read_current_week(session: AsyncSession = Depends(get_async_session),
                             me: Membership = Depends(current_membership)):
-    """The household's open week (draft or confirmed), or null if none has been started."""
-    return await service.get_open_week(session, me.household_id)
+    """The week in course: the earliest week not closed yet (draft or confirmed), or null if none is open.
+    The full list, with the next week being prepared, is GET /weeks."""
+    return await service.get_current_week(session, me.household_id)
 
 
 @router.get("/{week_id}", response_model=WeekRead)

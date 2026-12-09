@@ -61,8 +61,8 @@ All under `/api`. Everything except login and sign-up needs the login cookie; an
 | Account | `POST /auth/register`, `POST /auth/cookie/login`, `POST /auth/cookie/logout`, `GET/PATCH /users/me` | anyone / self |
 | Household | `GET /households/me`, `POST /households`, `POST /households/join` | members |
 | | `PATCH /households/me/members/{user_id}` (role), `PUT /households/me/split` | admins |
-| Weeks | `GET /weeks`, `GET /weeks/current`, `GET /weeks/{id}`, `GET /weeks/{id}/setup` | members |
-| | `POST /weeks` (start the next week) | admins |
+| Weeks | `GET /weeks`, `GET /weeks/current` (the week in course), `GET /weeks/{id}`, `GET /weeks/{id}/setup` | members |
+| | `POST /weeks` (start the next week, also while one runs) | admins |
 | Free time | `GET/PUT /weeks/{id}/availability/me` | each member, own only |
 | Tasks | `GET /weeks/{id}/tasks` | members |
 | | `POST /weeks/{id}/tasks`, `PUT/DELETE /weeks/{id}/tasks/{task_id}` | admins, draft week |
@@ -73,7 +73,8 @@ All under `/api`. Everything except login and sign-up needs the login cookie; an
 | | `GET /weeks/{id}/results` | members |
 
 A week goes draft → confirmed → closed. Any change to a draft week discards its plan; a confirmed week only
-changes by ticking; a closed week never changes.
+changes by ticking; a closed week never changes. A household has at most one week being prepared; the next week
+can be prepared, and confirmed, while the current one runs (`GET /weeks/current` is the earliest open week).
 
 ## Tests
 
@@ -91,18 +92,20 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 
 ### Frontend tests
 
-From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 100 tests in seconds).
+From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 130 tests in seconds).
 
 | File | What it checks |
 |---|---|
 | `tests/theme.spec.js` | Every colour pair of `src/theme.js` used for text reaches 4.5:1 (shapes 3:1): NF4 |
 | `tests/components.spec.js` | The shared components of `src/components/ui/`: text, screen reader labels, events |
 | `tests/router.spec.js` | Every page, the redirects of the routes before U1, the menu entries, who may open what |
+| `tests/weekBar.spec.js` | The week bar in every state for an admin and a member, with one or two open weeks; its start and close dialogs |
 
 ### Browser scenario
 
 `e2e/week_scenario.py` runs one week in Chrome with two people: sign-up, household, split, tasks, free time, an
-impossible plan and its quick fix, an overloaded plan confirmed anyway, ticking, closing, results. It fails on
+impossible plan and its quick fix, an overloaded plan confirmed anyway, ticking, planning the next week while
+this one runs, closing, results. It fails on
 any browser console error. It needs Chrome installed and Playwright (`pip install -r e2e/requirements.txt`).
 Run it against a throwaway database, never `dev.db`:
 

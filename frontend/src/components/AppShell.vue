@@ -1,19 +1,25 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useSessionStore } from '@/stores/session'
+import { useWeekStore } from '@/stores/week'
 import { useMemberColors } from '@/memberColors'
 import { NAV_LINKS, isCurrent } from '@/navigation'
 import MemberAvatar from '@/components/ui/MemberAvatar.vue'
+import WeekBar from '@/components/WeekBar.vue'
 
 // Frame of every page once someone is in a household (U1, decision 2026-12-08: the sketches' side menu):
 // - desktop: a sidebar with the household, the pages and the user's menu
 // - tablet: the same sidebar as a rail of icons
 // - phone: a slim top bar (household, user's menu) and a bottom bar with the main pages; the rest under "More"
 const session = useSessionStore()
+const week = useWeekStore()
 const route = useRoute()
 const router = useRouter()
+// The week bar is on every page: fetch the week again on every page change, so what others did meanwhile
+// (free time entered, plan confirmed…) shows up without reloading.
+watch(() => route.path, () => week.refresh(), { immediate: true })
 const { xs, mdAndUp } = useDisplay()
 const colorOf = useMemberColors()
 const myColor = computed(() => colorOf(session.user?.id))
@@ -115,6 +121,7 @@ async function logout() {
 
   <v-main class="bg-background">
     <v-container class="py-6 py-md-8 px-4 px-md-8" style="max-width: 1100px">
+      <WeekBar />
       <router-view />
     </v-container>
   </v-main>

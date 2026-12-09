@@ -1,33 +1,19 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
-import { api, errorMessage } from '@/api'
+import { errorMessage } from '@/api'
 import { formatDate, hours } from '@/format'
 import MyTasks from '@/components/MyTasks.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
-// Dashboard (U1; U3 rebuilds it after sketch 1). Until then: "This week" (planning-flow-outline.md): S1 Start week when there is none, S2 Week setup while it's a draft,
-// S9 + S10 My tasks once the plan is confirmed. The plan itself (S5-S8, S11) is PlanView.
+// Dashboard (U1; U3 rebuilds it after sketch 1). Until then "This week" (planning-flow-outline.md): S1 no week
+// (started from the week bar, U2), S2 week setup while it's a draft, S9 + S10 My tasks once the plan is confirmed.
+// AppShell fetches the week on every page change. The plan itself (S5-S8, S11) is PlanView.
 const session = useSessionStore()
 const week = useWeekStore()
-const router = useRouter()
-const busy = ref(false)
-const actionError = ref('')
-const hasPreviousWeek = ref(false)
-const lastClosed = ref(null) // S13: the results of the most recent closed week
-
-onMounted(async () => {
-  await week.refresh()
-  if (!week.current || week.current.status === 'confirmed') {
-    const weeks = await api.weeks()
-    hasPreviousWeek.value = weeks.length > 0
-    const closed = weeks.filter((w) => w.status === 'closed')
-    lastClosed.value = closed.sort((a, b) => b.start_date.localeCompare(a.start_date))[0] ?? null
-  }
-})
+const lastClosed = computed(() => week.lastClosed) // while no week is open (the store fetches it)
 
 const generatedFormat = { weekday: 'short', day: 'numeric', month: 'short' }
 const startDate = computed(() =>
@@ -45,21 +31,6 @@ const blockers = computed(() => {
   if (!setup.value.task_count) list.push('No tasks yet')
   return list
 })
-
-// S1 options (planning-flow-outline.md): repeat last week's tasks as they are, use them as a starting point,
-// or start empty. The last two open the task list.
-async function start(copyTasks, thenEditTasks) {
-  busy.value = true
-  actionError.value = ''
-  try {
-    await week.start(copyTasks)
-    if (thenEditTasks) router.push({ name: 'tasks' })
-  } catch (e) {
-    actionError.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>
@@ -67,44 +38,22 @@ async function start(copyTasks, thenEditTasks) {
 
   <v-alert v-else-if="week.error" type="error" variant="tonal">{{ errorMessage(week.error) }}</v-alert>
 
-  <!-- S1: no open week -->
+  <!-- S1: no open week; starting it is in the week bar (U2) -->
   <template v-else-if="!week.current">
-  <v-card v-if="lastClosed" class="pa-5 mb-4">
-    <h2 class="text-title-large mb-1">Last week</h2>
-    <p class="text-body-medium mb-3">The week of {{ formatDate(lastClosed.start_date) }} is closed.</p>
-    <v-btn :to="{ name: 'week-results', params: { weekId: lastClosed.id } }" color="primary" variant="tonal"
-           prepend-icon="mdi-chart-bar">
-      See its results
-    </v-btn>
-  </v-card>
-  <PageHeader title="This week" />
-  <v-card class="pa-5">
-    <EmptyState :title="lastClosed ? 'The next week hasn\'t been started yet.' : 'No week has been started yet.'"
-                icon="mdi-calendar-blank-outline">
-    <template v-if="session.isAdmin">
-      <p>
-        Starting the week lets everyone enter their free time, and you add the week's tasks. It starts on the coming
-        Monday, with the household's current split.
-      </p>
-    </template>
-    <p v-else>An admin of the household will start the week.</p>
-    <template v-if="session.isAdmin" #actions>
-      <div v-if="hasPreviousWeek" class="d-flex flex-wrap justify-center ga-2">
-        <v-btn color="primary" :loading="busy" prepend-icon="mdi-repeat" @click="start(true, false)">
-          Repeat last week's tasks
-        </v-btn>
-        <v-btn variant="tonal" :disabled="busy" prepend-icon="mdi-pencil-outline" @click="start(true, true)">
-          Start from last week's tasks and edit
-        </v-btn>
-        <v-btn variant="text" :disabled="busy" @click="start(false, true)">Start empty</v-btn>
-      </div>
-      <v-btn v-else color="primary" :loading="busy" prepend-icon="mdi-calendar-plus" @click="start(false, true)">
-        Start the week
-      </v-btn>
-    </template>
-    </EmptyState>
-    <v-alert v-if="actionError" type="error" variant="tonal" class="mt-3" role="alert">{{ actionError }}</v-alert>
-  </v-card>
+    <PageHeader title="Dashboard" />
+    <v-card class="pa-5">
+      <EmptyState :title="lastClosed ? 'The next week has not started yet.' : 'No week has been started yet.'"
+                  icon="mdi-calendar-blank-outline">
+        <p v-if="session.isAdmin">
+          Start it from the bar above: everyone can then enter their free time, and you add the week's tasks.
+        </p>
+        <p v-else>An admin of the household will start the week.</p>
+        <template v-if="lastClosed" #actions>
+          <v-btn :to="{ name: 'week-results', params: { weekId: lastClosed.id } }" color="primary" variant="tonal"
+                 prepend-icon="mdi-chart-bar">See last week's results</v-btn>
+        </template>
+      </EmptyState>
+    </v-card>
   </template>
 
   <!-- S2: week being prepared -->
@@ -212,8 +161,6 @@ async function start(copyTasks, thenEditTasks) {
     <PageHeader :title="`Week of ${startDate}`">
       <template #meta><v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip></template>
       <template #actions>
-        <v-btn v-if="lastClosed" :to="{ name: 'week-results', params: { weekId: lastClosed.id } }" variant="text"
-               prepend-icon="mdi-chart-bar">Last week's results</v-btn>
         <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-account-group-outline">
           Household week
         </v-btn>
