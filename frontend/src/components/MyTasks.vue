@@ -60,6 +60,7 @@ async function toggle(assignment, done) {
   error.value = ''
   try {
     const saved = await api.tick(week.current.id, assignment.id, done)
+    if (saved.done !== assignment.done) week.countTick(saved.done) // the week bar's count
     Object.assign(assignment, saved)
   } catch (e) {
     error.value = errorMessage(e)

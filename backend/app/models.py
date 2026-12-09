@@ -113,9 +113,9 @@ class Week(CreatedAt, Base):
     __table_args__ = (
         UniqueConstraint("household_id", "start_date", name="uq_week_household_start"),
         CheckConstraint("tolerance_pct BETWEEN 0 AND 50", name="ck_week_tolerance"),
-        # at most one non-closed week per household
-        Index("uq_week_one_open", "household_id", unique=True,
-              sqlite_where=text("status != 'closed'"), postgresql_where=text("status != 'closed'")),
+        # at most one week being prepared per household; confirmed weeks can run alongside it (U2)
+        Index("uq_week_one_draft", "household_id", unique=True,
+              sqlite_where=text("status = 'draft'"), postgresql_where=text("status = 'draft'")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

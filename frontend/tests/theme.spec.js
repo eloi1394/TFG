@@ -38,6 +38,11 @@ describe('theme colours used as text', () => {
     }
   }
 
+  it('the busy-week bar keeps its muted and warning text readable on the amber tint', () => {
+    expect(contrast(COLORS.secondary, TINTS.warning.bg)).toBeGreaterThanOrEqual(TEXT)
+    expect(contrast(COLORS['on-surface'], TINTS.warning.bg)).toBeGreaterThanOrEqual(TEXT)
+  })
+
   it('the over-the-free-time cell keeps warning text readable', () => {
     expect(contrast(COLORS.warning, TINTS.warning.bg)).toBeGreaterThanOrEqual(TEXT)
   })

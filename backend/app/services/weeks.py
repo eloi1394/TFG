@@ -30,10 +30,19 @@ TRANSITIONS: dict[WeekStatus, set[WeekStatus]] = {
 }
 
 
-async def get_open_week(session: AsyncSession, household_id: int) -> Week | None:
-    """The household's week that isn't closed yet (the database allows at most one), or None."""
+async def get_current_week(session: AsyncSession, household_id: int) -> Week | None:
+    """The week in course: the household's earliest week that isn't closed, or None. Usually the confirmed week
+    being ticked; the draft only when nothing runs. Since U2 the next week can be prepared, and even
+    confirmed, while this one runs, so several weeks can be open."""
     return await session.scalar(
-        select(Week).where(Week.household_id == household_id, Week.status != WeekStatus.closed))
+        select(Week).where(Week.household_id == household_id, Week.status != WeekStatus.closed)
+        .order_by(Week.start_date).limit(1))
+
+
+async def get_draft_week(session: AsyncSession, household_id: int) -> Week | None:
+    """The week being prepared (the database allows at most one per household), or None."""
+    return await session.scalar(
+        select(Week).where(Week.household_id == household_id, Week.status == WeekStatus.draft))
 
 
 async def list_weeks(session: AsyncSession, household_id: int) -> list[Week]:
@@ -99,9 +108,10 @@ def coming_monday(today: date) -> date:
 
 async def start_week(session: AsyncSession, household: Household, today: date | None = None) -> Week:
     """Start the household's next week as a draft, with the household's members, shares and tolerance.
-    It starts on the coming Monday, or the Monday after the last week if that one is later. 409 WEEK_ALREADY_OPEN
-    if a week isn't closed yet (also caught by the database if two admins start one at the same moment)."""
-    if await get_open_week(session, household.id):
+    It starts on the coming Monday, or the Monday after the last week if that one is later, so the next week
+    can be started while the current one runs. 409 WEEK_ALREADY_OPEN if a week is already being prepared (also
+    caught by the database if two admins start one at the same moment)."""
+    if await get_draft_week(session, household.id):
         raise RuleViolation("WEEK_ALREADY_OPEN")
     start = coming_monday(today or date.today())
     last_start = await session.scalar(select(func.max(Week.start_date)).where(Week.household_id == household.id))
@@ -124,8 +134,8 @@ async def start_week(session: AsyncSession, household: Household, today: date | 
 async def sync_draft_week(session: AsyncSession, household_id: int) -> None:
     """Make the open draft week follow the household: add members who joined, copy shares and tolerance.
     Does nothing if there is no draft week. The caller commits."""
-    week = await get_open_week(session, household_id)
-    if week is None or week.status != WeekStatus.draft:
+    week = await get_draft_week(session, household_id)
+    if week is None:
         return
     household = await session.get(Household, household_id)
     memberships = (await session.scalars(select(Membership).where(Membership.household_id == household_id))).all()

@@ -123,8 +123,11 @@ with sync_playwright() as p:
     step("split saved")
 
     # --- start the week, add the tasks of the CA2 worked examples
-    nav(eloi, "Dashboard")
-    eloi.get_by_role("button", name="Start the week").click()
+    bar = eloi.get_by_test_id("week-bar")
+    expect(bar.get_by_text("No week planned yet")).to_be_visible()
+    expect(gisela.get_by_test_id("week-bar").get_by_text("An admin starts the week")).to_be_visible()
+    bar.get_by_role("button", name="Start the week").click()               # the week bar (U2)
+    eloi.get_by_role("dialog").get_by_role("button", name="Start the week").click()
     expect(eloi).to_have_url(f"{BASE}/tasks")
     add_task(eloi, "Cooking", 30, every_day=True)
     add_task(eloi, "Dishes", 15, every_day=True)
@@ -140,11 +143,12 @@ with sync_playwright() as p:
     nav(eloi, "Dashboard")
     nav(gisela, "Dashboard")
     expect(eloi.get_by_text("Everything is ready to generate the plan.")).to_be_visible()
+    expect(eloi.get_by_test_id("week-bar").get_by_text("ready to generate the plan")).to_be_visible()
     expect(gisela.get_by_role("link", name="Generate plan")).to_have_count(0)   # only admins generate
     step("both set their free time; only the admin can generate")
 
     # --- impossible week (S7), then the quick fix
-    eloi.get_by_role("link", name="Generate plan").click()
+    eloi.get_by_test_id("week-bar").get_by_role("link", name="Generate plan").click()
     expect(eloi.get_by_text("No plan is possible this week")).to_be_visible(timeout=15_000)
     expect(eloi.get_by_text("Weekly shop (Sat, pinned to Gisela): Gisela is unavailable on Saturday")).to_be_visible()
     expect(eloi.get_by_role("button", name="Confirm plan")).to_have_count(0)
@@ -159,7 +163,7 @@ with sync_playwright() as p:
 
     # --- overloaded week (S6), confirmed anyway (decision 4)
     nav(eloi, "Dashboard")
-    eloi.get_by_role("link", name="Generate plan").click()
+    eloi.get_by_test_id("week-bar").get_by_role("link", name="Generate plan").click()
     expect(eloi.get_by_text("This plan is overloaded")).to_be_visible(timeout=15_000)
     expect(eloi.get_by_text("Gisela: 15 min over on Mon, Tue and Wed, 45 min in total").first).to_be_visible()
     shot(eloi, "3-overloaded")
@@ -187,8 +191,28 @@ with sync_playwright() as p:
     # --- close the week (admin), results for both
     nav(eloi, "Plan")
     expect(eloi.get_by_text("Done so far")).to_be_visible()
-    expect(gisela.get_by_role("button", name="Close week")).to_have_count(0)
-    eloi.get_by_role("button", name="Close week").click()
+    expect(eloi.get_by_test_id("week-bar").get_by_text("2 of 16 tasks done")).to_be_visible()
+
+    # --- plan the next week while this one runs: the running week stays locked
+    expect(gisela.get_by_role("button", name="Plan next week")).to_have_count(0)   # only admins start weeks
+    eloi.get_by_test_id("week-bar").get_by_role("button", name="Plan next week").click()
+    expect(eloi.get_by_role("dialog").get_by_text("The week in course stays as it is.")).to_be_visible()
+    eloi.get_by_role("dialog").get_by_role("button", name="Start the week").click()
+    expect(eloi).to_have_url(f"{BASE}/tasks")
+    picker = eloi.get_by_role("navigation", name="Choose the week")
+    expect(picker.get_by_role("button", name=re.compile("^Next week"))).to_have_attribute("aria-pressed", "true")
+    expect(eloi.get_by_text("Cooking").first).to_be_visible()                       # last week's tasks copied
+    expect(eloi.get_by_role("button", name="Add a task")).to_be_visible()           # the next week takes edits
+    expect(eloi.get_by_test_id("week-bar").get_by_text("2 of 16 tasks done")).to_be_visible()
+    expect(eloi.get_by_test_id("week-bar-setup")).to_be_visible()                  # ... and has its own row
+    picker.get_by_role("button", name=re.compile("^This week")).click()
+    expect(eloi.get_by_role("button", name="Add a task")).to_have_count(0)          # the running one doesn't
+    set_free_time(gisela, [30, 30, 30, 60, 60, 120, 120])                          # for the next week
+    shot(eloi, "4b-next-week")
+    step("next week started and prepared while this one runs; this one stays locked")
+    nav(gisela, "Plan")
+    expect(gisela.get_by_role("button", name="Close week")).to_have_count(0)   # only admins close
+    eloi.get_by_test_id("week-bar").get_by_role("button", name="Close week").click()
     expect(eloi.get_by_role("dialog").get_by_text("still unticked")).to_be_visible()
     eloi.get_by_role("dialog").get_by_role("button", name="Close week").click()
     expect(eloi).to_have_url(re.compile(r"/results/\d+$"))
@@ -198,7 +222,8 @@ with sync_playwright() as p:
     nav(gisela, "Results")                                          # the most recent closed week
     expect(gisela).to_have_url(f"{BASE}/results")
     expect(gisela.get_by_text("Missed tasks")).to_be_visible()
-    step("week closed; both read the results")
+    expect(gisela.get_by_test_id("week-bar-setup")).to_be_visible()   # the next week is now the one in course
+    step("week closed from the week bar; both read the results; the next week carries on")
 
     browser.close()
 

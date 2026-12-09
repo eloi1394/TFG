@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
-import { useWeekStore } from '@/stores/week'
+import { STATUS_LABELS, useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import { DAYS, formatDate } from '@/format'
 import FairnessMeter from '@/components/FairnessMeter.vue'
@@ -10,11 +10,12 @@ import PlanGrid from '@/components/PlanGrid.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import WeekPicker from '@/components/WeekPicker.vue'
 
 // The week's plan (planning-flow-outline.md): S5 Generating, S6 Plan review (feasible or overloaded),
 // S7 No plan (impossible week), S8 No plan (time limit), S9 Confirmed. Admins generate and confirm; members see
 // the plan read-only, also before it's confirmed (decision 2). Once confirmed it's S11 Household week, with each
-// member's progress and, for admins, S12 Close week.
+// member's progress; closing the week (S12) is in the week bar (U2).
 const session = useSessionStore()
 const week = useWeekStore()
 const route = useRoute()
@@ -27,7 +28,7 @@ const error = ref('')
 
 onMounted(async () => {
   await week.load()
-  if (!week.current) {
+  if (!week.selected) {
     loading.value = false
     return
   }
@@ -37,11 +38,18 @@ onMounted(async () => {
   } else {
     await load()
   }
+  // the week picker can switch to another open week
+  watch(() => week.selected?.id, async (id) => {
+    if (!id) return
+    plan.value = null
+    loading.value = true
+    await load()
+  })
 })
 
 async function load() {
   try {
-    plan.value = await api.plan(week.current.id)
+    plan.value = await api.plan(week.selected.id)
     error.value = ''
   } catch (e) {
     error.value = errorMessage(e)
@@ -55,7 +63,7 @@ async function generate() {
   generating.value = true
   error.value = ''
   try {
-    plan.value = await api.generatePlan(week.current.id)
+    plan.value = await api.generatePlan(week.selected.id)
     await week.refresh()
   } catch (e) {
     error.value = errorMessage(e)
@@ -65,12 +73,12 @@ async function generate() {
   }
 }
 
-const isDraft = computed(() => week.current?.status === 'draft')
-const isConfirmed = computed(() => week.current?.status === 'confirmed')
+const isDraft = computed(() => week.selected?.status === 'draft')
+const isConfirmed = computed(() => week.selected?.status === 'confirmed')
 const canGenerate = computed(() => session.isAdmin && isDraft.value)
 const hasPlan = computed(() => ['optimal', 'feasible'].includes(plan.value?.status))
 const me = computed(() => session.user.id)
-const startDate = computed(() => (week.current ? formatDate(week.current.start_date) : ''))
+const startDate = computed(() => (week.selected ? formatDate(week.selected.start_date) : ''))
 
 // --- overloaded banner ---
 function dayList(days) {
@@ -100,26 +108,6 @@ const progress = computed(() => (plan.value?.members ?? []).map((m) => {
   const done = mine.filter((a) => a.done).reduce((sum, a) => sum + a.duration_min, 0)
   return { ...m, planned, done, value: planned ? (100 * done) / planned : 0 }
 }))
-const unticked = computed(() => (plan.value?.assignments ?? []).filter((a) => !a.done).length)
-
-// --- S12 close week (admin): unticked tasks count as missed (UC3 A2) ---
-const closeDialog = ref(false)
-const closing = ref(false)
-const closeError = ref('')
-async function closeWeek() {
-  closing.value = true
-  closeError.value = ''
-  try {
-    const id = await week.close()
-    closeDialog.value = false
-    router.push({ name: 'week-results', params: { weekId: id } })
-  } catch (e) {
-    closeError.value = errorMessage(e)
-  } finally {
-    closing.value = false
-  }
-}
-
 // --- confirm (S6 → S9), with the overload summary for "Confirm anyway" (decision 4) ---
 const confirmDialog = ref(false)
 const confirming = ref(false)
@@ -128,7 +116,7 @@ async function confirm() {
   confirming.value = true
   confirmError.value = ''
   try {
-    await week.confirm(plan.value.overloaded)
+    await week.confirm(week.selected.id, plan.value.overloaded)
     confirmDialog.value = false
     await load()
   } catch (e) {
@@ -142,7 +130,7 @@ async function confirm() {
 <template>
   <v-progress-linear v-if="loading && !generating" indeterminate aria-label="Loading the plan" />
 
-  <template v-else-if="!week.current">
+  <template v-else-if="!week.selected">
     <PageHeader title="Plan" />
     <v-card class="pa-5">
       <EmptyState title="No week started yet." icon="mdi-calendar-blank-outline">
@@ -164,7 +152,7 @@ async function confirm() {
   <template v-else>
     <PageHeader :title="`${isConfirmed ? 'Household week' : 'Plan for the week'} of ${startDate}`">
       <template #meta>
-        <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
+        <v-chip size="small" color="primary" variant="tonal">{{ STATUS_LABELS[week.selected.status] }}</v-chip>
         <v-chip v-if="hasPlan && plan.overloaded" size="small" color="warning" variant="tonal"
                 prepend-icon="mdi-alert-outline">Overloaded</v-chip>
       </template>
@@ -172,11 +160,12 @@ async function confirm() {
         Not confirmed yet: an admin of the household will confirm it.
       </p>
     </PageHeader>
+    <WeekPicker />
 
     <!-- S9 Confirmed -->
     <v-alert v-if="isConfirmed" type="success" variant="tonal" class="mb-4" role="status">
       <span class="text-high-emphasis">
-        Plan confirmed on {{ formatDate(week.current.confirmed_at, { weekday: 'short', day: 'numeric', month: 'short' }) }}.
+        Plan confirmed on {{ formatDate(week.selected.confirmed_at, { weekday: 'short', day: 'numeric', month: 'short' }) }}.
         From now on the week only changes by ticking tasks.
       </span>
     </v-alert>
@@ -187,7 +176,7 @@ async function confirm() {
       <EmptyState title="No plan has been generated for this week yet." icon="mdi-calendar-question-outline">
         <template v-if="!canGenerate">An admin will generate it.</template>
         <template #actions>
-          <v-btn v-if="canGenerate && week.setup?.ready_to_generate" color="primary" variant="flat"
+          <v-btn v-if="canGenerate && week.selectedSetup?.ready_to_generate" color="primary" variant="flat"
                  prepend-icon="mdi-auto-fix" @click="generate">Generate plan</v-btn>
           <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Back to the week setup</v-btn>
         </template>
@@ -278,10 +267,9 @@ async function confirm() {
           <v-progress-linear :model-value="m.value" color="primary" height="8" rounded
                              :aria-label="`${m.display_name}: ${m.done} of ${m.planned} minutes done`" />
         </div>
-        <div v-if="session.isAdmin" class="d-flex align-center flex-wrap ga-2 mt-4">
-          <v-btn color="primary" variant="flat" prepend-icon="mdi-flag-checkered" @click="closeDialog = true">Close week</v-btn>
-          <span class="text-body-small text-secondary">Ends the ticking and shows the week's results.</span>
-        </div>
+        <p v-if="session.isAdmin" class="text-body-small text-secondary mt-3">
+          Close the week from the bar at the top when it ends; unticked tasks then count as missed.
+        </p>
       </v-card>
 
       <v-card class="pa-5 mb-4">
@@ -309,17 +297,6 @@ async function confirm() {
       </v-card>
     </template>
   </template>
-
-  <ConfirmDialog v-model="closeDialog" title="Close the week?" confirm-label="Close week" :busy="closing"
-                 :error="closeError" @confirm="closeWeek">
-      <p v-if="unticked" class="mb-2">
-        <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" />
-        {{ unticked }} {{ unticked === 1 ? 'task is' : 'tasks are' }} still unticked; {{ unticked === 1 ? 'it' : 'they' }}
-        will count as missed.
-      </p>
-      <p v-else class="mb-2">Every task is ticked.</p>
-      <p>After closing, nobody can tick tasks in this week any more.</p>
-  </ConfirmDialog>
 
   <ConfirmDialog v-if="plan" v-model="confirmDialog"
                  :title="plan.overloaded ? 'Confirm an overloaded plan?' : 'Confirm the plan?'"

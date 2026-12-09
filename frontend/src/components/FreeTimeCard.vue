@@ -21,14 +21,17 @@ const justSaved = ref(false)
 // an edit after saving hides the "saved" note
 watch(minutes, () => (justSaved.value = false), { deep: true })
 
-onMounted(async () => {
-  await week.load()
-  if (!week.current) {
+async function load() {
+  loading.value = true
+  error.value = ''
+  justSaved.value = false
+  minutes.value = []
+  if (!week.selected) {
     loading.value = false
     return
   }
   try {
-    const mine = await api.myAvailability(week.current.id)
+    const mine = await api.myAvailability(week.selected.id)
     minutes.value = [...mine.free_min]
     saved.value = mine.saved
     prefilledFrom.value = mine.prefilled_from
@@ -37,10 +40,15 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+// the week picker can switch to another open week
+onMounted(async () => {
+  await week.load()
+  watch(() => week.selected?.id, load, { immediate: true })
 })
 
-const editable = computed(() => week.current?.status === 'draft')
-const dates = computed(() => (week.current ? DAYS_LONG.map((_, i) => dayDate(week.current.start_date, i)) : []))
+const editable = computed(() => week.selected?.status === 'draft')
+const dates = computed(() => (week.selected ? DAYS_LONG.map((_, i) => dayDate(week.selected.start_date, i)) : []))
 const rule = intRule(0, 1440, 'From 0 to 1440 minutes')
 const valid = computed(() => minutes.value.length === 7 && minutes.value.every((v) => rule(v) === true))
 const total = computed(() => minutes.value.reduce((sum, v) => sum + (asNumber(v) || 0), 0))
@@ -56,7 +64,7 @@ async function save() {
   error.value = ''
   justSaved.value = false
   try {
-    await api.saveMyAvailability(week.current.id, minutes.value.map(Number))
+    await api.saveMyAvailability(week.selected.id, minutes.value.map(Number))
     saved.value = true
     prefilledFrom.value = null
     justSaved.value = true
@@ -79,7 +87,7 @@ async function save() {
 
     <v-progress-linear v-if="loading" indeterminate aria-label="Loading your free time" />
 
-    <EmptyState v-else-if="!week.current" title="No week started yet." icon="mdi-calendar-blank-outline">
+    <EmptyState v-else-if="!week.selected" title="No week started yet." icon="mdi-calendar-blank-outline">
       You can enter your free time once an admin starts the week.
     </EmptyState>
 
