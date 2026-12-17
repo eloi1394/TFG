@@ -33,8 +33,8 @@ To stop it, press Ctrl+C (or `docker compose down`). The data is kept in a Docke
 Every demo account has the password **`demo-pass-123`**. It exists only for these demo households: don't use it
 anywhere else. You can also sign up with any email and create your own household.
 
-The demo weeks are dated from the day you start the app: the normal household's past week is last week and its
-running week is this week.
+The demo weeks are dated from the day you start the app: the normal household has four closed weeks before
+this one (for the history on Results) and its running week is this week.
 
 | Household | Account | Role | What to try |
 |---|---|---|---|
