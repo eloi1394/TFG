@@ -76,7 +76,7 @@ From `backend/`, with the setup of section 3:
 ../.venv/Scripts/python -m pytest
 ```
 
-About 180 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
+About 160 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
 people in Chrome) is described in [README.md](README.md#browser-scenario).
 
 ## Troubleshooting

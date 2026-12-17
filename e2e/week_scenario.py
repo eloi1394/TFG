@@ -111,7 +111,7 @@ with sync_playwright() as p:
     sign_up(gisela, "Gisela", f"gisela.{RUN}@example.com")
     gisela.get_by_label("Join code").fill(code)
     gisela.get_by_role("button", name="Join household").click()
-    expect(gisela.get_by_text("Scenario home")).to_be_visible()
+    expect(gisela.get_by_text("Scenario home", exact=True)).to_be_visible()
     step("Eloi created the household and Gisela joined it")
 
     # --- split 60 / 40 ± 5
@@ -178,6 +178,11 @@ with sync_playwright() as p:
     # --- running the week: each ticks only their own tasks
     nav(eloi, "Dashboard")
     expect(eloi.get_by_text("Your week")).to_be_visible()
+    expect(eloi.get_by_text("The household week")).to_be_visible()                  # U3: everyone's tasks
+    eloi.get_by_role("button", name="Only me").click()                             # the sketch's me / all
+    expect(eloi.get_by_role("rowheader", name=re.compile("Gisela"))).to_have_count(0)
+    eloi.get_by_role("button", name="Everyone").click()
+    expect(eloi.get_by_role("rowheader", name=re.compile("Gisela"))).to_have_count(1)
     eloi.get_by_role("checkbox").first.check()
     expect(eloi.get_by_text("done by you")).to_have_count(1)
     nav(gisela, "Dashboard")
