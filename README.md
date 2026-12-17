@@ -92,13 +92,14 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 
 ### Frontend tests
 
-From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 130 tests in seconds).
+From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 140 tests in seconds).
 
 | File | What it checks |
 |---|---|
 | `tests/theme.spec.js` | Every colour pair of `src/theme.js` used for text reaches 4.5:1 (shapes 3:1): NF4 |
 | `tests/components.spec.js` | The shared components of `src/components/ui/`: text, screen reader labels, events |
 | `tests/router.spec.js` | Every page, the redirects of the routes before U1, the menu entries, who may open what |
+| `tests/dashboard.spec.js` | The dashboard's groups (today, not done yet, later) before, during and after the week; ticking; the household week and its filter |
 | `tests/weekBar.spec.js` | The week bar in every state for an admin and a member, with one or two open weeks; its start and close dialogs |
 
 ### Browser scenario
