@@ -8,7 +8,8 @@ import HouseholdView from '@/views/HouseholdView.vue'
 import MembersView from '@/views/MembersView.vue'
 import TasksView from '@/views/TasksView.vue'
 import PlanView from '@/views/PlanView.vue'
-import ResultsView from '@/views/ResultsView.vue'
+import HistoryView from '@/views/HistoryView.vue'
+import WeekResultsView from '@/views/WeekResultsView.vue'
 
 // U1: the pages of the sketches. The routes before U1 redirect, so old links and bookmarks keep working.
 export const routes = [
@@ -24,8 +25,8 @@ export const routes = [
       { path: 'members', name: 'members', component: MembersView },
       { path: 'tasks', name: 'tasks', component: TasksView },
       { path: 'plan', name: 'plan', component: PlanView },
-      { path: 'results', name: 'results', component: ResultsView },
-      { path: 'results/:weekId(\\d+)', name: 'week-results', component: ResultsView },
+      { path: 'results', name: 'results', component: HistoryView },
+      { path: 'results/:weekId(\\d+)', name: 'week-results', component: WeekResultsView },
     ],
   },
   // before U1

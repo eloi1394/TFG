@@ -224,8 +224,12 @@ with sync_playwright() as p:
     expect(eloi.get_by_text("Missed tasks")).to_be_visible()
     expect(eloi.get_by_text("Overloaded")).to_be_visible()
     shot(eloi, "5-results")
-    nav(gisela, "Results")                                          # the most recent closed week
+    nav(gisela, "Results")                                          # U7: every closed week (US26)
     expect(gisela).to_have_url(f"{BASE}/results")
+    expect(gisela.get_by_text("Weeks in a row", exact=True)).to_be_visible()
+    shot(gisela, "6-history")
+    gisela.get_by_role("link", name=re.compile("^Week of")).first.click()
+    expect(gisela).to_have_url(re.compile(r"/results/\d+$"))
     expect(gisela.get_by_text("Missed tasks")).to_be_visible()
     expect(gisela.get_by_test_id("week-bar-setup")).to_be_visible()   # the next week is now the one in course
     step("week closed from the week bar; both read the results; the next week carries on")

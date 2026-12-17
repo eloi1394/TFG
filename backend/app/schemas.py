@@ -245,3 +245,35 @@ class WeekResults(BaseModel):
     done_min: int
     members: list[ResultMember]
     missed: list[MissedTask]
+
+
+class HistoryMember(BaseModel):
+    user_id: uuid.UUID
+    display_name: str
+    completion_pct: float | None     # as in ResultMember
+    drift_pct: float | None
+    within_tolerance: bool
+
+
+class HistoryWeek(BaseModel):
+    """One closed week in the history list (US26, U7): the summary of its WeekResults."""
+    week_id: int
+    start_date: date
+    overloaded: bool
+    tasks_planned: int
+    tasks_done: int
+    completion_pct: float | None
+    split_held: bool | None          # every member within the tolerance; None if nothing was done
+    members: list[HistoryMember]
+
+
+class Streaks(BaseModel):
+    """Light progress, no points (U7): counted back from the most recent closed week."""
+    weeks_in_a_row: int              # closed weeks one after another, with no week missing between them
+    weeks_mostly_done: int           # of those, the latest ones in a row with >= MOSTLY_DONE_PCT of the tasks done
+    mostly_done_pct: int
+
+
+class WeekHistory(BaseModel):
+    weeks: list[HistoryWeek]         # newest first
+    streaks: Streaks

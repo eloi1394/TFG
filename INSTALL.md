@@ -38,15 +38,15 @@ running week is this week.
 
 | Household | Account | Role | What to try |
 |---|---|---|---|
-| **Normal week**: 3 people, 40 / 35 / 25 % | `ana@example.com` | admin | **This week**: "Your week" with today first; tick and untick your tasks. **This week → Household week**: everyone's tasks with what's done; **Close week** there, then the results. **Last week's results**: completion, drift from the agreed split, missed tasks |
-| | `ben@example.com`, `carla@example.com` | members | Tick your own tasks (not other people's). Members can't close the week or change tasks |
-| **Overloaded week**: worked example 2 | `alex@example.com` | admin | **This week → Generate plan**: Alex is away Monday to Wednesday, so Bo gets more than their free time on those days. The plan shows who is over and when, and **Confirm anyway** |
+| **Normal week**: 3 people, 40 / 35 / 25 % | `ana@example.com` | admin | **Dashboard**: today's tasks, what's not done yet from earlier days, your progress and the household week (everyone's tasks, "Only me"); tick and untick yours. **Close week** from the bar at the top, then the results. **Results**: every closed week with its completion and whether the split held; open one for the drift from the agreed split and the missed tasks |
+| | `ben@example.com`, `carla@example.com` | members | Tick your own tasks on the dashboard (not other people's). Members can't close the week or change tasks |
+| **Overloaded week**: worked example 2 | `alex@example.com` | admin | **Plan → Generate plan**: Alex is away Monday to Wednesday, so Bo gets more than their free time on those days. The plan shows who is over and when, and **Confirm anyway** |
 | | `bo@example.com` | member | See the plan before it's confirmed; set your free time |
-| **Impossible week**: worked example 3 | `cris@example.com` | admin | **This week → Generate plan**: no plan is possible, because the weekly shop is pinned to Dani on Saturday, when Dani isn't available. The screen says why and links to the task to fix it (e.g. allow Sunday too), then generate again |
+| **Impossible week**: worked example 3 | `cris@example.com` | admin | **Plan → Generate plan**: no plan is possible, because the weekly shop is pinned to Dani on Saturday, when Dani isn't available. The screen says why and links to the task to fix it (e.g. allow Sunday too), then generate again |
 | | `dani@example.com` | member | Change your free time for Saturday, then the admin generates again |
 
-Try also: **Household** (split, tolerance, join code, roles), **This week → Tasks** and **Free time** on the
-draft weeks, and opening the app on a phone-sized window.
+Try also: **Household** (join code, roles), **Members & free time** (the split and tolerance, your free time) and
+**Tasks** on the draft weeks, and opening the app on a phone-sized window.
 
 ## 3. Without Docker
 
