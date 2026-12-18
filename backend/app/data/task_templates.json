@@ -1,0 +1,19 @@
+{
+  "about": "Recommended tasks (UI block U4). Durations are hands-on minutes, rounded to 5, the project's own estimates for a typical home; Cooking, Dishes, Laundry and Weekly shop are the values of the CA2 worked examples (section 2.5.2). Days: 0 = Monday. 'starter': part of 'Start with a typical home'.",
+  "templates": [
+    {"key": "cooking", "name": "Cooking", "duration_min": 30, "frequency": "each_day", "days": [0, 1, 2, 3, 4, 5, 6], "starter": true},
+    {"key": "dishes", "name": "Dishes", "duration_min": 15, "frequency": "each_day", "days": [0, 1, 2, 3, 4, 5, 6], "starter": true},
+    {"key": "laundry", "name": "Laundry", "duration_min": 45, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": true},
+    {"key": "weekly_shop", "name": "Weekly shop", "duration_min": 60, "frequency": "once", "days": [5, 6], "starter": true},
+    {"key": "bathroom", "name": "Bathroom", "duration_min": 30, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": true},
+    {"key": "vacuuming", "name": "Vacuum and mop", "duration_min": 40, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": true},
+    {"key": "bins", "name": "Bins out", "duration_min": 10, "frequency": "once", "days": [0, 3], "starter": true},
+    {"key": "kitchen", "name": "Clean the kitchen", "duration_min": 30, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": false},
+    {"key": "beds", "name": "Change the bed sheets", "duration_min": 20, "frequency": "once", "days": [5, 6], "starter": false},
+    {"key": "ironing", "name": "Ironing", "duration_min": 30, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": false},
+    {"key": "dusting", "name": "Dusting", "duration_min": 20, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": false},
+    {"key": "tidy", "name": "Tidy up the living room", "duration_min": 15, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": false},
+    {"key": "plants", "name": "Water the plants", "duration_min": 10, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": false},
+    {"key": "fridge", "name": "Clean out the fridge", "duration_min": 20, "frequency": "once", "days": [0, 1, 2, 3, 4, 5, 6], "starter": false}
+  ]
+}

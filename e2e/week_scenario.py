@@ -73,7 +73,7 @@ def set_free_time(page, minutes, old_address=False):
 
 
 def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
-    page.get_by_role("button", name="Add a task").click()
+    page.get_by_role("button", name="New task").click()
     dialog = page.get_by_role("dialog")
     # The dialog focuses Name itself once it has opened; typing before that can land the next field's text in Name.
     expect(dialog.get_by_label("Name")).to_be_focused()
@@ -90,7 +90,7 @@ def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
         page.get_by_role("option", name=pinned_to).click()
     dialog.get_by_role("button", name="Add task").click()
     expect(page.get_by_role("dialog")).to_be_hidden()
-    expect(page.get_by_text(name, exact=True)).to_be_visible()
+    expect(page.get_by_role("rowheader", name=re.compile(f"^{name}"))).to_be_visible()
 
 
 OUT.mkdir(exist_ok=True)
@@ -129,11 +129,14 @@ with sync_playwright() as p:
     bar.get_by_role("button", name="Start the week").click()               # the week bar (U2)
     eloi.get_by_role("dialog").get_by_role("button", name="Start the week").click()
     expect(eloi).to_have_url(f"{BASE}/tasks")
+    # U4: the first week offers a typical home; the scenario starts from scratch, with the worked example's tasks
+    expect(eloi.get_by_role("button", name="Start with a typical home")).to_be_visible()
     add_task(eloi, "Cooking", 30, every_day=True)
     add_task(eloi, "Dishes", 15, every_day=True)
     add_task(eloi, "Laundry", 45, every_day=False)
     add_task(eloi, "Weekly shop", 60, every_day=False, days=[5], pinned_to="Gisela")
-    expect(eloi.get_by_text("7 h of tasks")).to_be_visible()
+    expect(eloi.get_by_test_id("total")).to_have_text("4 tasks · 7 h in total")
+    expect(eloi.get_by_test_id("recommended")).not_to_contain_text("Weekly shop")  # already in the week
     shot(eloi, "1-tasks")
     step("week started with 4 tasks (7 h)")
 
@@ -207,7 +210,8 @@ with sync_playwright() as p:
     picker = eloi.get_by_role("navigation", name="Choose the week")
     expect(picker.get_by_role("button", name=re.compile("^Next week"))).to_have_attribute("aria-pressed", "true")
     expect(eloi.get_by_text("Cooking").first).to_be_visible()                       # last week's tasks copied
-    expect(eloi.get_by_role("button", name="Add a task")).to_be_visible()           # the next week takes edits
+    expect(eloi.get_by_role("button", name="New task")).to_be_visible()             # the next week takes edits
+    expect(eloi.get_by_role("button", name="Start with a typical home")).to_have_count(0)  # not the first week
     expect(eloi.get_by_test_id("week-bar").get_by_text("2 of 16 tasks done")).to_be_visible()
     expect(eloi.get_by_test_id("week-bar-setup")).to_be_visible()                  # ... and has its own row
     picker.get_by_role("button", name=re.compile("^This week")).click()

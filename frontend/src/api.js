@@ -51,6 +51,7 @@ export const api = {
   createTask: (weekId, task) => postJson(`/weeks/${weekId}/tasks`, task),
   updateTask: (weekId, taskId, task) => sendJson('PUT', `/weeks/${weekId}/tasks/${taskId}`, task),
   deleteTask: (weekId, taskId) => request(`/weeks/${weekId}/tasks/${taskId}`, { method: 'DELETE' }),
+  taskTemplates: () => request('/task-templates'),
   plan: (weekId) => request(`/weeks/${weekId}/plan`),
   generatePlan: (weekId) => request(`/weeks/${weekId}/plan`, { method: 'POST' }),
   confirmPlan: (weekId, acceptOverload = false) =>

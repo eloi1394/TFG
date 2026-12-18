@@ -30,9 +30,9 @@ from sqlalchemy import delete, select, update  # noqa: E402
 from app.db import async_session_maker  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Assignment, Household, Membership, Task, User, Week  # noqa: E402
+from app.services.task_templates import template  # noqa: E402
 
 DEMO_PASSWORD = "demo-pass-123"
-ALL = [0, 1, 2, 3, 4, 5, 6]
 
 # household name -> members as (display name, email, share %, free minutes Monday..Sunday); the first is the admin
 HOUSEHOLDS = {
@@ -57,10 +57,16 @@ def task(name, duration, frequency, days, pin=None):
     return {"name": name, "duration_min": duration, "frequency": frequency, "days": days, "pinned_user_id": pin}
 
 
+def from_catalogue(key, days=None, pin=None):
+    """A recommended task (U4) as it is in the catalogue: one source for the app and the demo data."""
+    t = template(key)
+    return task(t.name, t.duration_min, t.frequency.value, days or t.days, pin)
+
+
 def example_tasks(shop_days, shop_pin=None):
     """The tasks of the CA2 worked examples (section 2.5.2): 420 minutes."""
-    return [task("Cooking", 30, "each_day", ALL), task("Dishes", 15, "each_day", ALL),
-            task("Laundry", 45, "once", ALL), task("Weekly shop", 60, "once", shop_days, shop_pin)]
+    return [from_catalogue("cooking"), from_catalogue("dishes"), from_catalogue("laundry"),
+            from_catalogue("weekly_shop", shop_days, shop_pin)]
 
 
 def client() -> httpx.AsyncClient:
@@ -141,7 +147,7 @@ async def set_dates(week_id, start, closed=False):
 async def normal_week(today):
     name = "Normal week"
     clients, ids = await create_household(name)
-    tasks = example_tasks([5, 6]) + [task("Bathroom", 30, "once", ALL), task("Bins out", 10, "once", [0, 3])]
+    tasks = example_tasks([5, 6]) + [from_catalogue("bathroom"), from_catalogue("bins")]
     this_monday = today - timedelta(days=today.weekday())
 
     # four closed weeks before this one, with results that vary (the Results page's trend and streaks, US26):

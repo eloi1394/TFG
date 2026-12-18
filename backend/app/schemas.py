@@ -137,6 +137,12 @@ class TaskWrite(BaseModel):
         return sorted(value)
 
 
+class TaskTemplate(TaskWrite):
+    """A recommended task (U4): added to a week as it is, then edited like any other. Never pinned."""
+    key: str
+    starter: bool                    # part of "Start with a typical home"
+
+
 class TaskRead(BaseModel):
     id: int
     name: str
