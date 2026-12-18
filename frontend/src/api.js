@@ -58,6 +58,7 @@ export const api = {
   tick: (weekId, assignmentId, done) => sendJson('PUT', `/weeks/${weekId}/assignments/${assignmentId}`, { done }),
   closeWeek: (weekId) => request(`/weeks/${weekId}/close`, { method: 'POST' }),
   results: (weekId) => request(`/weeks/${weekId}/results`),
+  history: () => request('/weeks/history'),
   weekSetup: (id) => request(`/weeks/${id}/setup`),
   myAvailability: (id) => request(`/weeks/${id}/availability/me`),
   saveMyAvailability: (id, freeMin) => sendJson('PUT', `/weeks/${id}/availability/me`, { free_min: freeMin }),

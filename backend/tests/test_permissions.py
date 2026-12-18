@@ -24,6 +24,7 @@ ENDPOINTS = [
     ("GET", "/api/weeks", None),
     ("POST", "/api/weeks", {"copy_last_week_tasks": False}),
     ("GET", "/api/weeks/current", None),
+    ("GET", "/api/weeks/history", None),
     ("GET", "/api/weeks/{week}", None),
     ("GET", "/api/weeks/{week}/setup", None),
     ("GET", "/api/weeks/{week}/availability/me", None),

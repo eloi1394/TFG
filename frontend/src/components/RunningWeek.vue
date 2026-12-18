@@ -17,7 +17,7 @@ const session = useSessionStore()
 const week = useWeekStore()
 
 const plan = ref(null)
-const lastResults = ref(null)
+const history = ref(null) // past weeks (U7): last week's % and the streak
 const loading = ref(true)
 const error = ref('')
 const busy = ref(null)
@@ -25,7 +25,7 @@ const busy = ref(null)
 onMounted(async () => {
   try {
     plan.value = await api.plan(week.current.id)
-    if (week.lastClosed) lastResults.value = await api.results(week.lastClosed.id).catch(() => null)
+    if (week.lastClosed) history.value = await api.history().catch(() => null)
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -40,6 +40,8 @@ const groups = computed(() => myTaskGroups(plan.value?.assignments ?? [], myId.v
 const mine = computed(() => (plan.value?.assignments ?? []).filter((a) => a.user_id === myId.value))
 const myProgress = computed(() => progressOf(mine.value))
 const householdProgress = computed(() => progressOf(plan.value?.assignments ?? []))
+const lastWeek = computed(() => history.value?.weeks[0] ?? null)
+const inARow = computed(() => history.value?.streaks.weeks_in_a_row ?? 0)
 const weekRunning = computed(() => today.value >= 0 && today.value <= 6)
 
 async function toggle(assignment, done) {
@@ -131,7 +133,7 @@ async function toggle(assignment, done) {
       <!-- The rest of my week -->
       <v-col v-if="groups.later.length || groups.earlierDone.length" cols="12">
         <v-card class="pa-5">
-          <h2 class="text-title-large font-weight-bold mb-3">{{ weekRunning ? 'Later this week' : 'This week' }}</h2>
+          <h2 class="text-title-large font-weight-bold mb-3">{{ !weekRunning ? 'This week' : groups.later.length ? 'Later this week' : 'Earlier this week' }}</h2>
           <TaskCard v-for="a in groups.later" :key="a.id" :name="a.task_name" :minutes="a.duration_min"
                     :done="a.done" :disabled="busy === a.id" :note="DAYS_LONG[a.weekday]"
                     @update:done="toggle(a, $event)">
@@ -161,14 +163,16 @@ async function toggle(assignment, done) {
       <div>
         <h2 class="text-title-medium font-weight-bold">Last week</h2>
         <p class="text-body-medium text-secondary">
-          <template v-if="lastResults?.completion_pct != null">{{ pct(lastResults.completion_pct) }} of the tasks done.</template>
+          <template v-if="lastWeek?.completion_pct != null">{{ pct(lastWeek.completion_pct) }} of the tasks done.</template>
           <template v-else>The results of the last closed week.</template>
+          <template v-if="inARow > 1"> {{ inARow }} weeks in a row.</template>
         </p>
       </div>
       <v-spacer />
       <v-btn :to="{ name: 'week-results', params: { weekId: week.lastClosed.id } }" variant="tonal" color="primary">
         See the results
       </v-btn>
+      <v-btn :to="{ name: 'results' }" variant="text" color="primary">All weeks</v-btn>
     </v-card>
   </template>
 

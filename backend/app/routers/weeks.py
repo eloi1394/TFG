@@ -7,8 +7,8 @@ from app.db import get_async_session
 from app.deps import current_membership, require_admin
 from app.models import Membership
 from app.schemas import (AvailabilityRead, AvailabilityUpdate, PlanRead, TickRead, TickUpdate, WeekConfirm, WeekRead,
-                         WeekResults, WeekSetupRead, WeekStart)
-from app.services import availability, planning, running, tasks
+                         WeekHistory, WeekResults, WeekSetupRead, WeekStart)
+from app.services import availability, history, planning, running, tasks
 from app.services import weeks as service
 
 router = APIRouter(prefix="/weeks", tags=["weeks"])
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/weeks", tags=["weeks"])
 
 @router.get("", response_model=list[WeekRead])
 async def list_weeks(session: AsyncSession = Depends(get_async_session), me: Membership = Depends(current_membership)):
-    """The household's weeks, newest first (S1 uses it to offer repeating last week; history later)."""
+    """The household's weeks, newest first (S1 uses it to offer repeating last week). History: GET /weeks/history."""
     return await service.list_weeks(session, me.household_id)
 
 
@@ -38,6 +38,14 @@ async def read_current_week(session: AsyncSession = Depends(get_async_session),
     """The week in course: the earliest week not closed yet (draft or confirmed), or null if none is open.
     The full list, with the next week being prepared, is GET /weeks."""
     return await service.get_current_week(session, me.household_id)
+
+
+@router.get("/history", response_model=WeekHistory)
+async def read_history(session: AsyncSession = Depends(get_async_session),
+                       me: Membership = Depends(current_membership)):
+    """US26 (U7): every closed week with its results summary, newest first, and the streaks. Every member reads
+    it. Declared before /{week_id}, so "history" isn't taken for a week id."""
+    return await history.history(session, me.household_id)
 
 
 @router.get("/{week_id}", response_model=WeekRead)

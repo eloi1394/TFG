@@ -37,12 +37,13 @@ async def test_reset_seeds_again_and_leaves_other_households_alone():
     assert (await (await demo("bo@example.com")).get("/api/households/me")).json()["name"] == "Overloaded week"
 
 
-async def test_normal_week_has_a_closed_week_with_results_and_a_running_one():
+async def test_normal_week_has_closed_weeks_with_results_and_a_running_one():
     await seed(today=WEDNESDAY)
     ana = await demo("ana@example.com")
     monday = WEDNESDAY - timedelta(days=2)
-    last, current = sorted((await ana.get("/api/weeks")).json(), key=lambda w: w["start_date"])
+    *older, last, current = sorted((await ana.get("/api/weeks")).json(), key=lambda w: w["start_date"])
     assert (last["start_date"], last["status"]) == (str(monday - timedelta(days=7)), "closed")
+    assert [w["status"] for w in older] == ["closed"] * 3
     assert (current["start_date"], current["status"]) == (str(monday), "confirmed")
 
     results = (await ana.get(f"/api/weeks/{last['id']}/results")).json()
@@ -52,6 +53,11 @@ async def test_normal_week_has_a_closed_week_with_results_and_a_running_one():
     done = [a for a in plan["assignments"] if a["done"]]
     assert done and all(a["weekday"] < 2 for a in done)              # ticked up to yesterday (Tuesday)
     assert all(a["done"] for a in plan["assignments"] if a["weekday"] < 2)
+
+    history = (await ana.get("/api/weeks/history")).json()             # the history has a trend to show (US26)
+    assert history["streaks"]["weeks_in_a_row"] == 4
+    completions = [w["completion_pct"] for w in history["weeks"]]
+    assert len(set(completions)) == 4 and 100.0 in completions
 
 
 async def test_overloaded_week_gives_an_overloaded_plan():

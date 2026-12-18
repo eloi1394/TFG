@@ -1,7 +1,7 @@
 """Demo data for trying the app (block 8 of the CA3 coding plan): three households with known accounts.
 
-1. "Normal week" (Ana, Ben, Carla): a closed week last week, with results, and this week confirmed and partly
-   ticked: My tasks, the household week, closing and the results can be tried at once.
+1. "Normal week" (Ana, Ben, Carla): four closed weeks before this one, with results that vary, and this week
+   confirmed and partly ticked: the dashboard, closing, one week's results and the history can be tried at once.
 2. "Overloaded week" (Alex, Bo): worked example 2 of CA2 as a draft week, ready to generate. Alex is away Monday
    to Wednesday, so the plan is overloaded and the admin can "Confirm anyway".
 3. "Impossible week" (Cris, Dani): worked example 3 as a draft week. The weekly shop is pinned to Dani on
@@ -144,12 +144,20 @@ async def normal_week(today):
     tasks = example_tasks([5, 6]) + [task("Bathroom", 30, "once", ALL), task("Bins out", 10, "once", [0, 3])]
     this_monday = today - timedelta(days=today.weekday())
 
-    # last week: confirmed, most tasks ticked, closed
-    base, week_id = await draft_week(name, clients, tasks)
-    plan = await plan_and_confirm(clients, base)
-    await tick(clients, ids, base, plan, lambda a: a["task_name"] not in ("Bathroom",) and a["weekday"] != 2)
-    await call(clients[0].post(f"{base}/close"), 200)
-    await set_dates(week_id, this_monday - timedelta(days=7), closed=True)
+    # four closed weeks before this one, with results that vary (the Results page's trend and streaks, US26):
+    # nearly everything, everything, the weekend missed, and last week most tasks
+    past = [
+        (4, lambda a: a["task_name"] != "Bathroom"),
+        (3, lambda a: True),
+        (2, lambda a: a["weekday"] < 5),
+        (1, lambda a: a["task_name"] not in ("Bathroom",) and a["weekday"] != 2),
+    ]
+    for i, (weeks_ago, ticked) in enumerate(past):
+        base, week_id = await draft_week(name, clients, tasks if i == 0 else [], copy_last=i > 0)
+        plan = await plan_and_confirm(clients, base)
+        await tick(clients, ids, base, plan, ticked)
+        await call(clients[0].post(f"{base}/close"), 200)
+        await set_dates(week_id, this_monday - timedelta(days=7 * weeks_ago), closed=True)
 
     # this week: same tasks, confirmed, ticked up to yesterday (or the first two tasks on a Monday)
     base, week_id = await draft_week(name, clients, [], copy_last=True)
