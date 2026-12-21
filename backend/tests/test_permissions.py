@@ -39,6 +39,7 @@ ENDPOINTS = [
     ("POST", "/api/weeks/{week}/tasks", {"name": "Bins", "duration_min": 10, "frequency": "once", "days": [0]}),
     ("PUT", "/api/weeks/{week}/tasks/{task}", {"name": "Bins", "duration_min": 10, "frequency": "once", "days": [0]}),
     ("DELETE", "/api/weeks/{week}/tasks/{task}", None),
+    ("GET", "/api/task-templates", None),
     ("GET", "/api/users/me", None),
     ("PATCH", "/api/users/me", {"display_name": "New name"}),
     ("GET", "/api/users/{user}", None),

@@ -6,7 +6,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import FRONTEND_DIST
 from app.errors import AppError
-from app.routers import households, tasks, weeks
+from app.routers import households, task_templates, tasks, weeks
 from app.schemas import UserCreate, UserRead, UserUpdate
 from app.users import auth_backend, fastapi_users
 
@@ -19,6 +19,7 @@ app.include_router(fastapi_users.get_users_router(UserRead, UserUpdate), prefix=
 app.include_router(households.router, prefix=API)
 app.include_router(weeks.router, prefix=API)
 app.include_router(tasks.router, prefix=API)
+app.include_router(task_templates.router, prefix=API)
 
 
 @app.exception_handler(AppError)

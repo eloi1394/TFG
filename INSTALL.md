@@ -46,7 +46,7 @@ this one (for the history on Results) and its running week is this week.
 | | `dani@example.com` | member | Change your free time for Saturday, then the admin generates again |
 
 Try also: **Household** (join code, roles), **Members & free time** (the split and tolerance, your free time) and
-**Tasks** on the draft weeks, and opening the app on a phone-sized window.
+**Tasks** on the draft weeks (with the recommended tasks), and opening the app on a phone-sized window.
 
 ## 3. Without Docker
 
@@ -76,7 +76,7 @@ From `backend/`, with the setup of section 3:
 ../.venv/Scripts/python -m pytest
 ```
 
-About 160 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
+About 175 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
 people in Chrome) is described in [README.md](README.md#browser-scenario).
 
 ## Troubleshooting

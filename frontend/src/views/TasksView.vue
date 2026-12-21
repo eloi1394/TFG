@@ -8,17 +8,23 @@ import PlanDiscardWarning from '@/components/PlanDiscardWarning.vue'
 import WeekPicker from '@/components/WeekPicker.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import MemberChip from '@/components/ui/MemberChip.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { DAYS, hours } from '@/format'
+import { useMemberColors } from '@/memberColors'
 import { intRule } from '@/rules'
+import { isFirstWeek, recommended, starterSet, taskBody, templateMinutes, totalMinutes, whenText } from '@/tasks'
 
-// S4 Tasks and S4b task editor (US8, US9). Admins edit while the week is a draft; members only see.
+// S4 Tasks and S4b task editor (US8, US9), redesigned in U4 (sketch 4, idea 3): the week's tasks as a table,
+// recommended tasks to add with one click, and "Start with a typical home" on a household's first week.
+// Admins edit while the week is a draft; members only see.
 const session = useSessionStore()
 const week = useWeekStore()
 const route = useRoute()
 const router = useRouter()
 
 const tasks = ref([])
+const templates = ref([]) // the recommended tasks (GET /task-templates)
 const loading = ref(true)
 const error = ref('')
 
@@ -29,6 +35,7 @@ onMounted(async () => {
     return
   }
   await reload()
+  templates.value = await api.taskTemplates().catch(() => [])
   // S7 quick fix "Edit the task" opens its editor straight away
   const toEdit = tasks.value.find((t) => t.id === Number(route.query.edit))
   if (toEdit && canEdit.value) openEdit(toEdit)
@@ -53,14 +60,32 @@ async function reload() {
 
 const canEdit = computed(() => session.isAdmin && week.selected?.status === 'draft')
 const members = computed(() => week.selectedSetup?.members ?? [])
+const colorOf = useMemberColors()
 const nameOf = (userId) => members.value.find((m) => m.user_id === userId)?.display_name ?? 'someone'
-const totalMin = computed(() => tasks.value.reduce((sum, t) => sum + t.minutes_per_week, 0))
+const totalMin = computed(() => totalMinutes(tasks.value))
 
-function when(task) {
-  const days = task.days.length === 7 ? 'any day' : task.days.map((d) => DAYS[d]).join(', ')
-  if (task.frequency === 'each_day') return task.days.length === 7 ? 'Every day' : `Every ${days}`
-  return `Once, on ${days}`
+// --- recommended tasks and the starter (U4) ---
+const suggestions = computed(() => recommended(templates.value, tasks.value))
+const offerStarter = computed(() => canEdit.value && !tasks.value.length && isFirstWeek(week.open, week.lastClosed)
+  && starterSet(templates.value).length > 0)
+const starterMin = computed(() => totalMinutes(starterSet(templates.value).map((t) => ({ minutes_per_week: templateMinutes(t) }))))
+const adding = ref(null) // the key being added, or 'starter'
+
+async function addTemplates(list, key) {
+  adding.value = key
+  error.value = ''
+  try {
+    for (const t of list) await api.createTask(week.selected.id, taskBody(t))
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    await reload()
+    await week.refresh()
+    adding.value = null
+  }
 }
+const addRecommended = (t) => addTemplates([t], t.key)
+const addStarter = () => addTemplates(starterSet(templates.value, tasks.value), 'starter')
 
 // --- editor dialog (create and edit) ---
 const dialog = ref(false)
@@ -134,56 +159,114 @@ async function confirmDelete() {
 <template>
   <PageHeader title="Tasks this week">
     <template v-if="canEdit" #actions>
-      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openNew">Add a task</v-btn>
+      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openNew">New task</v-btn>
     </template>
     Duration counts hands-on minutes only. The planner gives each occurrence to one person on one of its days.
   </PageHeader>
   <WeekPicker />
 
-  <v-card class="pa-5">
+  <v-card v-if="loading" class="pa-5"><v-progress-linear indeterminate aria-label="Loading the tasks" /></v-card>
 
-    <PlanDiscardWarning v-if="canEdit" />
-    <v-progress-linear v-if="loading" indeterminate aria-label="Loading the tasks" />
-
-    <EmptyState v-else-if="!week.selected" title="No week started yet." icon="mdi-calendar-blank-outline">
+  <v-card v-else-if="!week.selected" class="pa-5">
+    <EmptyState title="No week started yet." icon="mdi-calendar-blank-outline">
       The tasks belong to a week: they can be added once an admin starts it on the dashboard.
       <template #actions>
         <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Go to the dashboard</v-btn>
       </template>
     </EmptyState>
-
-    <template v-else>
-      <EmptyState v-if="!tasks.length" title="No tasks yet." icon="mdi-format-list-checks">
-        <span v-if="canEdit">Add the household's tasks for this week.</span>
-      </EmptyState>
-      <v-list v-else lines="two" class="pa-0">
-        <v-list-item v-for="t in tasks" :key="t.id" class="px-0">
-          <v-list-item-title class="font-weight-medium">{{ t.name }}</v-list-item-title>
-          <v-list-item-subtitle>
-            {{ t.duration_min }} min · {{ when(t) }}<span v-if="t.pinned_user_id"> · always {{ nameOf(t.pinned_user_id) }}</span>
-          </v-list-item-subtitle>
-          <template #append>
-            <span class="text-secondary mr-2 d-none d-sm-inline">{{ hours(t.minutes_per_week) }}/week</span>
-            <template v-if="canEdit">
-              <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${t.name}`" @click="openEdit(t)" />
-              <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete ${t.name}`" @click="toDelete = t" />
-            </template>
-          </template>
-        </v-list-item>
-      </v-list>
-      <v-divider class="my-3" />
-      <div class="d-flex align-center">
-        <span>Total: <strong>{{ hours(totalMin) }}</strong> of tasks this week</span>
-        <v-spacer />
-        <v-btn variant="text" :to="{ name: 'dashboard' }">Back to the dashboard</v-btn>
-      </div>
-      <p v-if="!canEdit && week.selected?.status === 'draft'" class="text-body-small text-secondary mt-2">
-        Only an admin can change the tasks.
-      </p>
-    </template>
-
-    <v-alert v-if="error" type="error" variant="tonal" class="mt-3" role="alert">{{ error }}</v-alert>
   </v-card>
+
+  <v-row v-else>
+    <v-col cols="12" :lg="canEdit && suggestions.length ? 8 : 12">
+      <v-card class="pa-5">
+        <PlanDiscardWarning v-if="canEdit" />
+        <div class="d-flex align-center flex-wrap ga-2 mb-3">
+          <h2 class="text-title-large font-weight-bold">The week's tasks</h2>
+          <v-spacer />
+          <span v-if="tasks.length" class="text-body-medium" data-testid="total">
+            {{ tasks.length }} {{ tasks.length === 1 ? 'task' : 'tasks' }} · <strong>{{ hours(totalMin) }}</strong> in total
+          </span>
+        </div>
+
+        <EmptyState v-if="offerStarter" title="How would you like to start?" icon="mdi-home-outline">
+          Start with a typical home: {{ starterSet(templates).length }} common tasks, {{ hours(starterMin) }} a
+          week. Change or remove any of them afterwards.
+          <template #actions>
+            <v-btn color="primary" variant="flat" prepend-icon="mdi-home-plus-outline" :loading="adding === 'starter'"
+                   @click="addStarter">Start with a typical home</v-btn>
+            <v-btn variant="tonal" color="primary" @click="openNew">Start from scratch</v-btn>
+          </template>
+        </EmptyState>
+        <EmptyState v-else-if="!tasks.length" title="No tasks yet." icon="mdi-format-list-checks">
+          <span v-if="canEdit">Add the household's tasks for this week, or pick some of the recommended ones.</span>
+        </EmptyState>
+
+        <div v-else class="table-scroll">
+          <v-table class="task-table">
+            <thead>
+              <tr>
+                <th scope="col">Task</th>
+                <th scope="col" class="text-end">Minutes</th>
+                <th scope="col">Days</th>
+                <th scope="col">Person</th>
+                <th v-if="canEdit" scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="t in tasks" :key="t.id">
+                <th scope="row" class="font-weight-medium">
+                  {{ t.name }}
+                  <div class="text-body-small text-secondary">{{ whenText(t) }}</div>
+                </th>
+                <td class="text-end text-no-wrap">
+                  {{ t.duration_min }} min
+                  <div v-if="t.minutes_per_week !== t.duration_min" class="text-body-small text-secondary">
+                    {{ hours(t.minutes_per_week) }}/week
+                  </div>
+                </td>
+                <td>
+                  <div class="day-chips" :aria-label="whenText(t)">
+                    <span v-for="(d, i) in DAYS" :key="d" class="day-chip" :class="{ on: t.days.includes(i) }"
+                          aria-hidden="true">{{ d.charAt(0) }}</span>
+                  </div>
+                </td>
+                <td>
+                  <MemberChip v-if="t.pinned_user_id" :name="nameOf(t.pinned_user_id)" :color="colorOf(t.pinned_user_id)" />
+                  <span v-else class="text-body-medium text-secondary">Planner decides</span>
+                </td>
+                <td v-if="canEdit" class="text-end text-no-wrap">
+                  <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${t.name}`" @click="openEdit(t)" />
+                  <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete ${t.name}`" @click="toDelete = t" />
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </div>
+
+        <p v-if="!canEdit && week.selected?.status === 'draft'" class="text-body-small text-secondary mt-3">
+          Only an admin can change the tasks.
+        </p>
+        <v-alert v-if="error" type="error" variant="tonal" class="mt-3" role="alert">{{ error }}</v-alert>
+      </v-card>
+    </v-col>
+
+    <v-col v-if="canEdit && suggestions.length" cols="12" lg="4">
+      <v-card class="pa-5" data-testid="recommended">
+        <h2 class="text-title-large font-weight-bold">Recommended tasks</h2>
+        <p class="text-body-medium text-secondary mb-2">Common in most homes. Add one as it is, then edit it.</p>
+        <v-list class="py-0 recommended-list" density="compact">
+          <v-list-item v-for="t in suggestions" :key="t.key" class="px-0">
+            <v-list-item-title class="font-weight-medium">{{ t.name }}</v-list-item-title>
+            <v-list-item-subtitle>{{ t.duration_min }} min · {{ whenText(t) }}</v-list-item-subtitle>
+            <template #append>
+              <v-btn icon="mdi-plus" variant="tonal" color="primary" size="small" :aria-label="`Add ${t.name}`"
+                     :loading="adding === t.key" :disabled="!!adding" @click="addRecommended(t)" />
+            </template>
+          </v-list-item>
+        </v-list>
+      </v-card>
+    </v-col>
+  </v-row>
 
   <!-- S4b editor -->
   <v-dialog v-model="dialog" max-width="560">
@@ -226,3 +309,37 @@ async function confirmDelete() {
     It is removed from this week only.
   </ConfirmDialog>
 </template>
+
+<style scoped>
+.recommended-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  column-gap: 24px;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.task-table th[scope='row'] {
+  font-size: 0.9375rem;
+}
+.day-chips {
+  display: flex;
+  gap: 3px;
+}
+.day-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #6b6890;
+  background: #f1f0f8;
+}
+.day-chip.on {
+  color: #fff;
+  background: #5b52d6;
+}
+</style>
