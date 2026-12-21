@@ -148,6 +148,9 @@ describe('RunningWeek', () => {
     expect(tick).toHaveBeenCalledWith(7, cooking.id, true)
     expect(week.info[7].plan.done).toBe(1)
     expect(w.text()).toContain('done by you')
+    // U9: screen readers hear it
+    expect(w.find('[data-testid="tick-announcement"]').text()).toBe('Cooking marked done')
+    expect(w.find('[data-testid="tick-announcement"]').attributes('aria-live')).toBe('polite')
   })
 
   it('has no pending card when everything earlier is done, and links last week', async () => {

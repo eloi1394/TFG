@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
@@ -61,6 +62,7 @@ async function reload() {
 const canEdit = computed(() => session.isAdmin && week.selected?.status === 'draft')
 const members = computed(() => week.selectedSetup?.members ?? [])
 const colorOf = useMemberColors()
+const { xs } = useDisplay() // U9: a list instead of the table on a phone
 const nameOf = (userId) => members.value.find((m) => m.user_id === userId)?.display_name ?? 'someone'
 const totalMin = computed(() => totalMinutes(tasks.value))
 
@@ -201,6 +203,24 @@ async function confirmDelete() {
           <span v-if="canEdit">Add the household's tasks for this week, or pick some of the recommended ones.</span>
         </EmptyState>
 
+        <v-list v-else-if="xs" class="py-0" data-testid="task-list">
+          <v-list-item v-for="t in tasks" :key="t.id" class="px-0 py-2">
+            <v-list-item-title class="font-weight-medium">{{ t.name }}</v-list-item-title>
+            <v-list-item-subtitle class="wrap">
+              {{ t.duration_min }} min · {{ whenText(t) }}<template v-if="t.minutes_per_week !== t.duration_min">
+                · {{ hours(t.minutes_per_week) }}/week</template>
+            </v-list-item-subtitle>
+            <div class="mt-1">
+              <MemberChip v-if="t.pinned_user_id" :name="nameOf(t.pinned_user_id)" :color="colorOf(t.pinned_user_id)" />
+              <span v-else class="text-body-small text-secondary">Planner decides</span>
+            </div>
+            <template v-if="canEdit" #append>
+              <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${t.name}`" @click="openEdit(t)" />
+              <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete ${t.name}`" @click="toDelete = t" />
+            </template>
+          </v-list-item>
+        </v-list>
+
         <div v-else class="table-scroll">
           <v-table class="task-table">
             <thead>
@@ -225,7 +245,7 @@ async function confirmDelete() {
                   </div>
                 </td>
                 <td>
-                  <div class="day-chips" :aria-label="whenText(t)">
+                  <div class="day-chips" role="img" :aria-label="whenText(t)">
                     <span v-for="(d, i) in DAYS" :key="d" class="day-chip" :class="{ on: t.days.includes(i) }"
                           aria-hidden="true">{{ d.charAt(0) }}</span>
                   </div>
@@ -315,6 +335,11 @@ async function confirmDelete() {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   column-gap: 24px;
+}
+.wrap {
+  white-space: normal;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
 }
 .table-scroll {
   overflow-x: auto;

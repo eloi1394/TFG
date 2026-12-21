@@ -110,8 +110,11 @@ From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 155 tests in sec
 
 `e2e/week_scenario.py` runs one week in Chrome with two people: sign-up, household, split, tasks, free time, an
 impossible plan and its quick fix, an overloaded plan confirmed anyway, ticking, planning the next week while
-this one runs, closing, results. It fails on
-any browser console error. It needs Chrome installed and Playwright (`pip install -r e2e/requirements.txt`).
+this one runs, closing, results. Then every page again at phone (390 px) and tablet (768 px) width. It fails on
+any browser console error, on any serious or critical accessibility issue that axe-core finds (WCAG 2.1 A and AA,
+checked at every screenshot), on a page that scrolls sideways, and if the skip link isn't the first Tab stop.
+It needs Chrome installed, Playwright (`pip install -r e2e/requirements.txt`) and `npm install` in `frontend/`
+(axe-core is a development dependency there).
 Run it against a throwaway database, never `dev.db`:
 
 ```
