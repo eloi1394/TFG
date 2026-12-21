@@ -6,7 +6,12 @@ is pinned to Gisela on Saturday, when she isn't available), the quick fix opens 
 overloaded (Eloi is away Monday to Wednesday): Eloi confirms it anyway. Both tick tasks (each only their own),
 Eloi closes the week and both read the results. Any browser console error fails the scenario.
 
-Needs: `pip install playwright` (it drives the installed Chrome) and the app running, e.g. on a throwaway database:
+Accessibility (U9): axe-core checks the page at every screenshot (WCAG 2.1 A and AA; a serious or critical issue
+fails the scenario). At the end Eloi goes through every page at phone (390 px) and tablet (768 px) width: the same
+check, no sideways scrolling of the page, a title per page, and the skip link as the first Tab stop.
+
+Needs: `pip install playwright` (it drives the installed Chrome), `npm install` in frontend/ (axe-core) and the
+app running, e.g. on a throwaway database:
     TFG_DATABASE_URL=sqlite+aiosqlite:///scenario.db alembic upgrade head   (from backend/)
     TFG_DATABASE_URL=sqlite+aiosqlite:///scenario.db python -m uvicorn app.main:app --port 8000
 Run:  python e2e/week_scenario.py [base URL]          Screenshots go to e2e/out/.
@@ -23,6 +28,12 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 OUT = Path(__file__).resolve().parent / "out"
 RUN = str(int(time.time()))
 PASSWORD = "scenario-password"
+AXE = Path(__file__).resolve().parent.parent / "frontend" / "node_modules" / "axe-core" / "axe.min.js"
+AXE_RUN = """async () => {
+  const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
+  return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact))
+    .map((v) => `${v.id} (${v.impact}, ${v.nodes.length}x): ${v.help}. First: ${v.nodes[0].target.join(' ')}`)
+}"""
 
 problems = []
 
@@ -40,8 +51,17 @@ def watch(page):
     page.on("pageerror", lambda e: problems.append(f"pageerror on {page.url}: {e}"))
 
 
+def check_a11y(page, where):
+    """axe-core on the page as it is now (U9): serious or critical WCAG 2.1 A / AA issues fail the scenario."""
+    if not page.evaluate("() => !!window.axe"):
+        page.add_script_tag(path=str(AXE))
+    for issue in page.evaluate(AXE_RUN):
+        problems.append(f"accessibility on {where} ({page.url}): {issue}")
+
+
 def shot(page, name):
     page.wait_for_timeout(300)
+    check_a11y(page, name)
     page.screenshot(path=OUT / f"{name}.png", full_page=True)
 
 
@@ -215,7 +235,7 @@ with sync_playwright() as p:
     expect(eloi.get_by_test_id("week-bar").get_by_text("2 of 16 tasks done")).to_be_visible()
     expect(eloi.get_by_test_id("week-bar-setup")).to_be_visible()                  # ... and has its own row
     picker.get_by_role("button", name=re.compile("^This week")).click()
-    expect(eloi.get_by_role("button", name="Add a task")).to_have_count(0)          # the running one doesn't
+    expect(eloi.get_by_role("button", name="New task")).to_have_count(0)            # the running one doesn't
     set_free_time(gisela, [30, 30, 30, 60, 60, 120, 120])                          # for the next week
     shot(eloi, "4b-next-week")
     step("next week started and prepared while this one runs; this one stays locked")
@@ -238,9 +258,41 @@ with sync_playwright() as p:
     expect(gisela.get_by_test_id("week-bar-setup")).to_be_visible()   # the next week is now the one in course
     step("week closed from the week bar; both read the results; the next week carries on")
 
+    # --- U9: every page at phone and tablet width
+    pages = [("dashboard", "/", "Dashboard"), ("household", "/household", "Household"),
+             ("members", "/members", "Members & free time"), ("tasks", "/tasks", "Tasks"), ("plan", "/plan", "Plan"),
+             ("results", "/results", "Results")]
+    for width, label in ((390, "phone"), (768, "tablet")):
+        found = len(problems)
+        ctx = browser.new_context(viewport={"width": width, "height": 844})
+        page = ctx.new_page(); watch(page)
+        page.goto(BASE)
+        page.get_by_label("Email").fill(f"eloi.{RUN}@example.com")
+        page.get_by_label("Password").fill(PASSWORD)
+        page.get_by_role("button", name="Log in").last.click()
+        expect(page).to_have_url(f"{BASE}/")
+        for name, path, title in pages:
+            page.goto(BASE + path)
+            expect(page).to_have_title(f"{title} · Equity tasks")
+            expect(page.get_by_role("heading", level=1)).to_be_visible()
+            page.wait_for_load_state("networkidle")
+            overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            if overflow > 1:
+                problems.append(f"{label}: {path} scrolls sideways by {overflow} px")
+            shot(page, f"{label}-{name}")
+        page.keyboard.press("Tab")                                   # skip link first, then into the page
+        expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("#main-content")).to_be_focused()
+        ctx.close()
+        if len(problems) == found:
+            step(f"every page at {label} width ({width} px): no serious accessibility issues, no sideways scrolling")
+        else:
+            print(f"FAILED: every page at {label} width ({width} px): see the problems at the end")
+
     browser.close()
 
 if problems:
     print("\n".join(problems))
     sys.exit(1)
-print("scenario passed: no console errors")
+print("scenario passed: no console errors, no serious accessibility issues")

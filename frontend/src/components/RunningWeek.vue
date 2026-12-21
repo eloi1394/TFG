@@ -17,6 +17,7 @@ const session = useSessionStore()
 const week = useWeekStore()
 
 const plan = ref(null)
+const announcement = ref('') // read out after ticking (U9)
 const history = ref(null) // past weeks (U7): last week's % and the streak
 const loading = ref(true)
 const error = ref('')
@@ -51,6 +52,7 @@ async function toggle(assignment, done) {
     const saved = await api.tick(week.current.id, assignment.id, done)
     if (saved.done !== assignment.done) week.countTick(saved.done) // the week bar's count
     Object.assign(assignment, saved)
+    announcement.value = `${assignment.task_name} marked ${assignment.done ? 'done' : 'not done'}` // U9: screen readers
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -60,6 +62,7 @@ async function toggle(assignment, done) {
 </script>
 
 <template>
+  <p class="sr-only" role="status" aria-live="polite" data-testid="tick-announcement">{{ announcement }}</p>
   <v-progress-linear v-if="loading" indeterminate aria-label="Loading the week" />
 
   <template v-else-if="plan">

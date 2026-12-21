@@ -63,8 +63,8 @@ function driftText(m) {
       <TrendBars :weeks="history.weeks" />
     </v-card>
 
-    <v-card class="pa-2">
-      <v-list lines="two" class="py-0" aria-label="Closed weeks">
+    <v-card class="pa-2" tag="section" aria-label="Closed weeks">
+      <v-list lines="two" class="py-0" role="none">
         <v-list-item v-for="w in history.weeks" :key="w.week_id"
                      :to="{ name: 'week-results', params: { weekId: w.week_id } }" class="py-3">
           <v-list-item-title class="font-weight-semibold">Week of {{ weekOf(w.start_date) }}</v-list-item-title>

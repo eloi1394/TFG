@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { accessRedirect, routes } from '@/router'
+import { accessRedirect, pageTitle, routes } from '@/router'
 import { NAV_LINKS, isCurrent } from '@/navigation'
 
 // U1: the pages of the sketches, the redirects of the routes before U1, and who may open what.
@@ -102,5 +102,20 @@ describe('who may open what', () => {
     for (const name of NAV_LINKS.map((l) => l.name)) expect(accessRedirect({ name }, inHousehold)).toBe(true)
     expect(accessRedirect({ name: 'login' }, inHousehold)).toEqual({ name: 'dashboard' })
     expect(accessRedirect({ name: 'setup' }, inHousehold)).toEqual({ name: 'dashboard' })
+  })
+})
+
+describe('page titles (U9)', () => {
+  const named = (list) => list.flatMap((r) => [r, ...(r.children ?? [])]).filter((r) => r.name)
+
+  it('gives every page its own title', () => {
+    const titles = named(routes).map((r) => r.meta?.title)
+    expect(titles.every(Boolean)).toBe(true)
+    expect(new Set(titles).size).toBe(titles.length)
+  })
+
+  it('names the app after the page', () => {
+    expect(pageTitle({ meta: { title: 'Tasks' } })).toBe('Tasks · Equity tasks')
+    expect(pageTitle({ meta: {} })).toBe('Equity tasks')
   })
 })

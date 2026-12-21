@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useSessionStore } from '@/stores/session'
@@ -20,6 +20,16 @@ const router = useRouter()
 // The week bar is on every page: fetch the week again on every page change, so what others did meanwhile
 // (free time entered, plan confirmed…) shows up without reloading.
 watch(() => route.path, () => week.refresh(), { immediate: true })
+// U9: after moving to another page, focus goes to its heading, so screen readers read where they are and the
+// next Tab starts from the page, not from the menu link just used. Not on the first load (the browser's place).
+watch(() => route.name, async (to, from) => {
+  if (!from) return
+  await nextTick()
+  const target = document.querySelector('#main-content h1') ?? document.getElementById('main-content')
+  if (!target) return
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+  target.focus({ preventScroll: false })
+})
 const { xs, mdAndUp } = useDisplay()
 const colorOf = useMemberColors()
 const myColor = computed(() => colorOf(session.user?.id))
@@ -37,6 +47,9 @@ async function logout() {
 </script>
 
 <template>
+  <!-- U9: the first thing a keyboard reaches; jumps over the menu to the page -->
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
   <!-- desktop and tablet: sidebar (a rail of icons on tablets) -->
   <v-navigation-drawer v-if="!xs" permanent :rail="!mdAndUp" :width="256" :rail-width="76" color="surface"
                        border="e">
@@ -49,7 +62,7 @@ async function logout() {
     </div>
 
     <nav aria-label="Main">
-      <v-list nav class="px-3">
+      <v-list nav class="px-3" role="none">
         <v-list-item v-for="link in NAV_LINKS" :key="link.name" :to="{ name: link.name }" :prepend-icon="link.icon"
                      :title="mdAndUp ? link.title : undefined" :active="current(link)"
                      :aria-current="current(link) ? 'page' : undefined"
@@ -61,7 +74,8 @@ async function logout() {
       <v-menu location="top start">
         <template #activator="{ props }">
           <button v-bind="props" class="user-button d-flex align-center ga-3 w-100"
-                  :class="mdAndUp ? 'px-5 py-4' : 'justify-center py-4'" aria-label="Account menu">
+                  :class="mdAndUp ? 'px-5 py-4' : 'justify-center py-4'"
+                  :aria-label="mdAndUp ? undefined : `Account menu, ${session.user.display_name}`">
             <MemberAvatar :name="session.user.display_name" :color="myColor" :size="36" />
             <span v-if="mdAndUp" class="text-left min-w-0">
               <span class="d-block font-weight-semibold text-truncate">{{ session.user.display_name }}</span>
@@ -85,7 +99,8 @@ async function logout() {
       <v-spacer />
       <v-menu location="bottom end">
         <template #activator="{ props }">
-          <button v-bind="props" class="user-button rounded-circle" aria-label="Account menu">
+          <button v-bind="props" class="user-button rounded-circle"
+                  :aria-label="`Account menu, ${session.user.display_name}`">
             <MemberAvatar :name="session.user.display_name" :color="myColor" :size="34" />
           </button>
         </template>
@@ -119,7 +134,7 @@ async function logout() {
     </v-menu>
   </v-bottom-navigation>
 
-  <v-main class="bg-background">
+  <v-main id="main-content" class="bg-background" tabindex="-1">
     <v-container class="py-6 py-md-8 px-4 px-md-8" style="max-width: 1100px">
       <WeekBar />
       <router-view />
@@ -128,6 +143,24 @@ async function logout() {
 </template>
 
 <style scoped>
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 3000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-primary));
+  color: #fff;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+#main-content:focus {
+  outline: none; /* focused by the skip link and page changes; not a control */
+}
 .brand-mark {
   display: inline-flex;
   flex-shrink: 0;
