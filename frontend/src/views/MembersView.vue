@@ -16,9 +16,9 @@ onMounted(() => session.refreshHousehold()) // someone may have joined since the
   <PageHeader title="Members & free time" />
   <WeekPicker />
 
-  <!-- sketch 3: side by side on wide screens -->
+  <!-- sketch 3: side by side on wide screens (1920 px), one under the other below that -->
   <v-row dense>
-    <v-col cols="12" lg="8"><FreeTimeCard /></v-col>
-    <v-col cols="12" lg="4"><SplitCard /></v-col>
+    <v-col cols="12" xl="8"><FreeTimeCard /></v-col>
+    <v-col cols="12" xl="4"><SplitCard /></v-col>
   </v-row>
 </template>
