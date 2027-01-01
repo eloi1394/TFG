@@ -104,6 +104,7 @@ class WeekRead(BaseModel):
     start_date: date
     status: WeekStatus
     tolerance_pct: int
+    first_day: int = 0           # polish A4: nothing is planned before this weekday (a week started mid-week)
     plan_generated_at: datetime | None
     solver_status: SolverStatus | None
     confirmed_at: datetime | None

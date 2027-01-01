@@ -136,6 +136,36 @@ async def test_a_household_setting_up_mid_week_can_start_this_week():
         assert (await start_week(session, household, today=wednesday)).start_date == date(2027, 1, 11)
 
 
+async def test_a_week_started_mid_week_plans_nothing_on_the_days_already_past():
+    """Polish A4: found by the tester run. Started on a Wednesday with 0 free time on Monday and Tuesday (as the
+    dialog says), an every-day task must not make the plan impossible: the past days get no occurrences."""
+    from app.services.planning import generate
+    from app.services.week_data import load_week_data
+    from app.models import Availability
+    (alex,), ids = await household_with("Alex")
+    household_id = (await alex.get("/api/households/me")).json()["id"]
+    async with async_session_maker() as session:
+        household = await session.get(Household, household_id)
+        await session.refresh(household, ["memberships"])
+        week = await start_week(session, household, today=date(2027, 1, 6), this_week=True)
+        assert week.first_day == 2
+        session.add_all([
+            Task(week_id=week.id, name="Cooking", duration_min=30, frequency=Frequency.each_day, days_mask=127),
+            Task(week_id=week.id, name="Bins", duration_min=10, frequency=Frequency.once, days_mask=0b11),  # Mon/Tue
+            Task(week_id=week.id, name="Shop", duration_min=60, frequency=Frequency.once, days_mask=127),
+        ])
+        session.add_all([Availability(week_id=week.id, user_id=__import__("uuid").UUID(ids["Alex"]), weekday=d, free_min=0 if d < 2 else 180)
+                         for d in range(7)])
+        await session.commit()
+        data = await load_week_data(session, week)
+        days = sorted(d for o in data.plan_input.occurrences for d in o.days)
+        assert days and min(days) == 2                                  # nothing on Monday or Tuesday
+        assert len(data.plan_input.occurrences) == 5 + 1                # cooking Wed-Sun, the shop; not the bins
+        plan = await generate(session, week)
+        assert not plan.problems and all(a.weekday >= 2 for a in plan.assignments)
+    assert (await alex.get("/api/weeks")).json()[0]["first_day"] == 2
+
+
 async def test_this_week_through_the_api_is_refused_when_a_later_week_exists():
     (alex,), _ = await household_with("Alex")
     await alex.post("/api/weeks")                                      # a draft from the coming Monday

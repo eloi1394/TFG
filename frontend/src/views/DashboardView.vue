@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useDisplay } from 'vuetify'
 import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { errorMessage } from '@/api'
@@ -19,6 +20,7 @@ import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 // AppShell fetches the week on every page change.
 const session = useSessionStore()
 const week = useWeekStore()
+const { xs } = useDisplay() // a phone has Plan in the bottom menu: no extra "See the plan" row
 const lastClosed = computed(() => week.lastClosed)
 
 const title = computed(() => `${greeting(new Date().getHours())}, ${session.user.display_name}`)
@@ -28,7 +30,7 @@ const eyebrow = computed(() => formatDate(new Date().toISOString(), { weekday: '
 
 <template>
   <PageHeader :title="title" :eyebrow="eyebrow">
-    <template v-if="week.current?.status === 'confirmed'" #actions>
+    <template v-if="week.current?.status === 'confirmed' && !xs" #actions>
       <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-calendar-check-outline"
              @click="week.select(week.current.id)">
         See the plan

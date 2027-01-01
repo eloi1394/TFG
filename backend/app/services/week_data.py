@@ -13,7 +13,8 @@ from app.solver import MemberInput, Occurrence, PlanInput
 class WeekData:
     """`members` are sorted by name. `free` has 7 values per member who saved any (0 for days not saved);
     `availability_set` holds the members who saved all 7 days of this week (decision 3).
-    `occurrence_of` maps a saved assignment (task, day) back to its occurrence in `plan_input`."""
+    `occurrence_of` maps a saved assignment (task, day) back to its occurrence in `plan_input`.
+    Days before `week.first_day` (a week started while under way) get no occurrences."""
 
     def __init__(self, week: Week, members: list[WeekMember], names: dict, free: dict, availability_set: set,
                  tasks: list[Task]):
@@ -22,8 +23,11 @@ class WeekData:
         self.availability_missing = [self.name(m.user_id) for m in members if m.user_id not in availability_set]
         self.tasks = {t.id: t for t in tasks}
         occurrences, self.occurrence_of = [], {}
+        first = week.first_day or 0
         for t in tasks:
-            days = days_in_mask(t.days_mask)
+            days = [d for d in days_in_mask(t.days_mask) if d >= first]   # a week started mid-week: not the past
+            if not days:                            # a task only on days already past: nothing to plan
+                continue
             if t.frequency == Frequency.each_day:   # one occurrence per allowed day
                 for d in days:
                     self.occurrence_of[t.id, d] = len(occurrences)

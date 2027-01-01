@@ -19,6 +19,11 @@ onMounted(() => session.refreshHousehold())
 const household = computed(() => session.household)
 const members = computed(() => household.value?.members ?? [])
 const adminCount = computed(() => members.value.filter((m) => m.role === 'admin').length)
+const cantLeave = computed(() => {
+  if (members.value.length === 1) return 'You are the only member: delete the household instead.'
+  if (session.isAdmin && adminCount.value === 1) return 'To leave, make someone else admin first.'
+  return ''
+})
 const me = computed(() => members.value.find((m) => m.user_id === session.user?.id))
 
 // --- name ---
@@ -275,9 +280,12 @@ async function deleteIt() {
         <v-card class="pa-5">
           <h2 class="text-title-large mb-3">Options</h2>
           <div class="d-flex flex-column align-start ga-2">
-            <v-btn variant="text" prepend-icon="mdi-logout-variant" class="px-0" @click="optionError = ''; leaveDialog = true">
+            <v-btn variant="text" prepend-icon="mdi-logout-variant" class="px-0" :disabled="!!cantLeave"
+                   @click="optionError = ''; leaveDialog = true">
               Leave the household
             </v-btn>
+            <!-- polish A4: say why before the click, instead of an error after it (the API's ONLY_MEMBER / LAST_ADMIN) -->
+            <p v-if="cantLeave" class="text-body-small text-secondary mt-n2" data-testid="cant-leave">{{ cantLeave }}</p>
             <v-btn v-if="session.isAdmin" variant="text" color="error" prepend-icon="mdi-delete-outline" class="px-0"
                    @click="openDelete">Delete the household</v-btn>
           </div>

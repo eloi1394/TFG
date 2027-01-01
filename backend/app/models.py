@@ -132,6 +132,8 @@ class Week(CreatedAt, Base):
     # R1: goes up with every change that discards the plan and with every new plan, so a plan made from outdated
     # data (or one the admin hasn't seen) can't be saved or confirmed
     revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # polish A4: a week started while under way (audit B1) plans nothing on the days already past (0 = Monday)
+    first_day: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

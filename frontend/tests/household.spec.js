@@ -60,6 +60,15 @@ describe('HouseholdView', () => {
     expect(w.text()).toContain('Leave the household')
   })
 
+  it('says why the only admin cannot leave, before they click', async () => {
+    const { w } = await mountPage()
+    expect(button(w, 'Leave the household').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="cant-leave"]').text()).toBe('To leave, make someone else admin first.')
+    const member = await mountPage('member')
+    expect(button(member.w, 'Leave the household').attributes('disabled')).toBeUndefined()
+    expect(member.w.find('[data-testid="cant-leave"]').exists()).toBe(false)
+  })
+
   it('renames the household', async () => {
     const { w } = await mountPage()
     const rename = vi.spyOn(api, 'renameHousehold').mockResolvedValue({ ...HOUSEHOLD(), name: 'Casa' })
