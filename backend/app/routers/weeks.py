@@ -24,8 +24,9 @@ async def list_weeks(session: AsyncSession = Depends(get_async_session), me: Mem
 async def start_week(body: WeekStart | None = None, session: AsyncSession = Depends(get_async_session),
                      me: Membership = Depends(require_admin)):
     """Admins only (S1). Starts a draft week on the coming Monday (or the Monday after the last week), optionally
-    with last week's tasks (US10); also while another week runs. 409 WEEK_ALREADY_OPEN if one is being prepared."""
-    week = await service.start_week(session, me.household)
+    with last week's tasks (US10); also while another week runs. 409 WEEK_ALREADY_OPEN if one is being prepared.
+    this_week: the week under way instead (409 THIS_WEEK_TAKEN if there's already one)."""
+    week = await service.start_week(session, me.household, this_week=bool(body and body.this_week))
     if body is not None and body.copy_last_week_tasks:
         await tasks.copy_tasks_from_previous_week(session, week)
         await session.commit()

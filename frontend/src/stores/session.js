@@ -62,6 +62,10 @@ export const useSessionStore = defineStore('session', {
     async newJoinCode() {
       this.household = await api.newJoinCode()
     },
+    async removeMember(userId) {
+      this.household = await api.removeMember(userId)
+      useWeekStore().refresh() // the week being prepared no longer has them
+    },
     async setColor(colorIndex) {
       this.household = await api.setMyColor(colorIndex)
     },

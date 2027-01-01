@@ -150,7 +150,23 @@ async def leave(session: AsyncSession, me: Membership) -> None:
     being prepared drops the member (their free time, pins and its plan); a confirmed week doesn't change (rule
     R6): their unticked tasks count as missed and past results keep their name.
     409 ONLY_MEMBER (delete the household instead), LAST_ADMIN (make someone else admin first)."""
-    others = [m for m in me.household.memberships if m.user_id != me.user_id]
+    await _remove(session, me, me.household.memberships)
+
+
+async def remove_member(session: AsyncSession, me: Membership, user_id: uuid.UUID) -> None:
+    """An admin removes someone from the household (audit B12; decisions.md 2026-11-07), e.g. a member who joined
+    by mistake or left without pressing Leave: the same rules as leaving. 404 MEMBER_NOT_FOUND; 409 USE_LEAVE for
+    oneself (the Leave option says what happens)."""
+    if user_id == me.user_id:
+        raise RuleViolation("USE_LEAVE")
+    target = next((m for m in me.household.memberships if m.user_id == user_id), None)
+    if target is None:
+        raise NotFound("MEMBER_NOT_FOUND")
+    await _remove(session, target, me.household.memberships)
+
+
+async def _remove(session: AsyncSession, me: Membership, memberships: list[Membership]) -> None:
+    others = [m for m in memberships if m.user_id != me.user_id]
     if not others:
         raise RuleViolation("ONLY_MEMBER")
     if me.role == Role.admin and not any(m.role == Role.admin for m in others):

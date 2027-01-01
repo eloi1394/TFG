@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -62,7 +62,7 @@ describe('being prepared', () => {
   it('names who hasn\'t entered their free time (not me: no action for a member)', () => {
     const bar = state({ week: draft, setup: setupWith([member(ME, 'Me', true), member('g', 'Gisela', false)]) }, false)
     expect(bar.state).toBe('setup')
-    expect(bar.text).toBe("Being prepared · Gisela hasn't entered their free time")
+    expect(bar.text).toBe('Being prepared · free time missing: Gisela')
     expect(bar.actions).toEqual([])
   })
 
@@ -70,13 +70,13 @@ describe('being prepared', () => {
     const setup = setupWith([member(ME, 'Me', true), member('a', 'Ana', false), member('b', 'Ben', false),
       member('c', 'Carla', false)])
     expect(state({ week: draft, setup }, true).text)
-      .toBe("Being prepared · Ana, Ben and Carla haven't entered their free time")
+      .toBe('Being prepared · free time missing: Ana, Ben and Carla')
   })
 
   it('asks me first when my own free time is missing, for any role', () => {
     for (const isAdmin of [true, false]) {
       const bar = state({ week: draft, setup: setupWith([member(ME, 'Me', false), member('g', 'Gisela', false)]) }, isAdmin)
-      expect(bar.text).toBe("Being prepared · you and Gisela haven't entered your free time")
+      expect(bar.text).toBe('Being prepared · free time missing: you and Gisela')
       expect(ids(bar)).toEqual(['free-time'])
       expect(bar.actions[0].to).toEqual({ name: 'members', hash: '#free-time' })
     }
@@ -91,7 +91,7 @@ describe('being prepared', () => {
 
   it('both missing: my free time first, then the tasks', () => {
     const bar = state({ week: draft, setup: setupWith([member(ME, 'Me', false)], 0) }, true)
-    expect(bar.text).toBe("Being prepared · you haven't entered your free time; no tasks yet")
+    expect(bar.text).toBe('Being prepared · free time missing: you; no tasks yet')
     expect(ids(bar)).toEqual(['free-time', 'tasks'])
     expect(bar.actions.filter((a) => a.primary)).toHaveLength(1)
   })
@@ -111,7 +111,7 @@ describe('plan generated, not confirmed', () => {
   it('admin: Review and confirm on the Plan page (confirming stays there)', () => {
     const bar = state({ week: draft, setup, plan: { overloaded: false, done: 0, total: 9 } }, true)
     expect(bar.state).toBe('review')
-    expect(bar.text).toBe('Plan ready · it fits everyone')
+    expect(bar.text).toBe('Plan ready')
     expect(bar.tone).toBe('success')
     expect(bar.actions).toEqual([{ id: 'plan', label: 'Review and confirm', to: { name: 'plan' }, primary: true,
       weekId: draft.id }])
@@ -119,7 +119,7 @@ describe('plan generated, not confirmed', () => {
 
   it('says a busy week in words, not only with the colour', () => {
     const bar = state({ week: draft, setup, plan: { overloaded: true, done: 0, total: 9 } }, true)
-    expect(bar.text).toBe('Plan ready · busy week, some free time is exceeded')
+    expect(bar.text).toBe('Plan ready · a busy week')
     expect(bar.tone).toBe('warning')
   })
 
@@ -198,6 +198,9 @@ describe('summarisePlan', () => {
 })
 
 describe('WeekBar on the page', () => {
+  // a Wednesday, so starting the week under way is offered when no week is open (audit B1)
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2027, 0, 6, 10)) })
+  afterEach(() => vi.useRealTimers())
   // `week`: the week in course; `next`: a later open week ({ week, setup, plan })
   function setUp({ isAdmin, week, plan = null, next = null }) {
     const pinia = createPinia()
@@ -224,13 +227,15 @@ describe('WeekBar on the page', () => {
     expect(wrapper.text()).toContain('No week planned yet')
     buttonByText('Start the week').click()
     await flushPromises()
-    expect(document.body.textContent).toMatch(/Start the week of .+\?/)
+    // mid-week with no week there yet (audit B1): this week or the next, this week first
+    expect(document.body.textContent).toContain('Start a week?')
+    expect(document.body.textContent).toContain('This week, from Monday')
     expect(document.body.textContent).toContain("Copy last week's tasks")
     const confirm = [...document.body.querySelectorAll('.v-overlay-container button')]
       .find((b) => b.textContent.trim() === 'Start the week')
     confirm.click()
     await flushPromises()
-    expect(start).toHaveBeenCalledWith(true)
+    expect(start).toHaveBeenCalledWith(true, true)
     expect(push).toHaveBeenCalledWith({ name: 'tasks' })
     wrapper.unmount()
   })
@@ -244,7 +249,7 @@ describe('WeekBar on the page', () => {
     ;[...document.body.querySelectorAll('.v-overlay-container button')]
       .find((b) => b.textContent.trim() === 'Start the week').click()
     await flushPromises()
-    expect(document.body.textContent).toContain('This week has already been started.')
+    expect(document.body.textContent).toContain('A week is already being prepared.')
     wrapper.unmount()
   })
 
@@ -280,11 +285,12 @@ describe('WeekBar on the page', () => {
     const start = vi.spyOn(store, 'start').mockResolvedValue()
     buttonByText('Plan next week').click()
     await flushPromises()
-    expect(document.body.textContent).toContain('The week in course stays as it is.')
+    expect(document.body.textContent).toContain('This week keeps running.')
+    expect(document.body.textContent).not.toContain('This week, from Monday') // a week runs: only the next one
     ;[...document.body.querySelectorAll('.v-overlay-container button')]
       .find((b) => b.textContent.trim() === 'Start the week').click()
     await flushPromises()
-    expect(start).toHaveBeenCalledWith(true)
+    expect(start).toHaveBeenCalledWith(true, false)
     wrapper.unmount()
   })
 
@@ -313,3 +319,14 @@ describe('WeekBar on the page', () => {
   })
 })
 
+
+describe('starting the week under way (audit B1)', () => {
+  it('offers this Monday mid-week when no week is there yet', async () => {
+    const { thisWeekStart } = await import('@/weekBar')
+    const wednesday = new Date(2027, 0, 6)
+    expect(thisWeekStart(wednesday, null)).toEqual(new Date(2027, 0, 4))
+    expect(thisWeekStart(wednesday, '2026-12-28')).toEqual(new Date(2027, 0, 4))
+    expect(thisWeekStart(wednesday, '2027-01-04')).toBeNull() // that week exists
+    expect(thisWeekStart(new Date(2027, 0, 4), null)).toBeNull() // a Monday: the next week starts today
+  })
+})

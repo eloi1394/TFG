@@ -36,7 +36,8 @@ const confirmedOn = computed(() =>
       <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
     </template>
     <template v-if="week.current?.status === 'confirmed'" #actions>
-      <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-calendar-check-outline">
+      <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-calendar-check-outline"
+             @click="week.select(week.current.id)">
         See the plan
       </v-btn>
     </template>

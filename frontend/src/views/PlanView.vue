@@ -5,7 +5,7 @@ import { useSessionStore } from '@/stores/session'
 import { STATUS_LABELS, useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import { formatDate } from '@/format'
-import { OVERLOAD_FIXES, bandLines as bandLinesOf, overloadLines as overloadLinesOf, progressByMember, solveText } from '@/plan'
+import { bandLines as bandLinesOf, busyWeek, overloadLines as overloadLinesOf, progressByMember, solveText } from '@/plan'
 import FairnessMeter from '@/components/FairnessMeter.vue'
 import GenerateSummary from '@/components/GenerateSummary.vue'
 import PlanGrid from '@/components/PlanGrid.vue'
@@ -35,6 +35,16 @@ const error = ref('')
 
 onMounted(async () => {
   await week.load()
+  // audit B2: from the menu, while a confirmed week runs, show its plan (not the next week's, still being prepared);
+  // a week chosen in the bar or just started stays selected
+  if (week.selectedId === null && week.current?.status === 'confirmed') week.select(week.current.id)
+  // the week picker can switch to another open week (audit B4: watched before the early return)
+  watch(() => week.selected?.id, async (id) => {
+    if (!id) return
+    plan.value = null
+    loading.value = true
+    await load()
+  })
   if (!week.selected) {
     loading.value = false
     return
@@ -45,13 +55,6 @@ onMounted(async () => {
   } else {
     await load()
   }
-  // the week picker can switch to another open week
-  watch(() => week.selected?.id, async (id) => {
-    if (!id) return
-    plan.value = null
-    loading.value = true
-    await load()
-  })
 })
 
 async function load() {
@@ -92,6 +95,7 @@ const startDate = computed(() => (week.selected ? formatDate(week.selected.start
 // --- overloaded: the warnings (sketch 5.1) ---
 const overloadLines = computed(() => overloadLinesOf(plan.value?.members ?? []))
 const bandLines = computed(() => bandLinesOf(plan.value?.members ?? []))
+const busy = computed(() => busyWeek(plan.value?.members ?? []))
 
 // --- S7 quick fixes ---
 const nameOf = (userId) => plan.value?.members.find((m) => m.user_id === userId)?.display_name ?? 'someone'
@@ -182,7 +186,8 @@ async function confirm() {
         <template #actions>
           <v-btn v-if="canGenerate && week.selectedSetup?.ready_to_generate" color="primary" variant="flat"
                  prepend-icon="mdi-auto-fix" @click="generate">Generate plan</v-btn>
-          <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Back to the week setup</v-btn>
+          <v-btn :to="{ name: 'tasks' }" variant="tonal" @click="week.select(week.selected.id)">Edit tasks</v-btn>
+          <v-btn :to="{ name: 'members' }" variant="tonal" @click="week.select(week.selected.id)">Free time</v-btn>
         </template>
       </EmptyState>
     </v-card>
@@ -215,7 +220,8 @@ async function confirm() {
         </v-list-item>
       </v-list>
       <div class="d-flex flex-wrap ga-2">
-        <v-btn :to="{ name: 'dashboard' }" variant="tonal">Back to the week setup</v-btn>
+        <v-btn :to="{ name: 'tasks' }" variant="tonal" @click="week.select(week.selected.id)">Edit tasks</v-btn>
+        <v-btn :to="{ name: 'members' }" variant="tonal" @click="week.select(week.selected.id)">Free time</v-btn>
         <v-btn v-if="canGenerate" variant="text" prepend-icon="mdi-refresh" @click="generate">Try again</v-btn>
       </div>
     </v-card>
@@ -243,7 +249,7 @@ async function confirm() {
 
       <v-alert v-if="plan.overloaded" type="warning" variant="tonal" class="mb-4" role="status">
         <div class="text-high-emphasis">
-        <p class="font-weight-medium mb-1">A busy week: the tasks don't fit everyone's free time.</p>
+        <p class="font-weight-medium mb-1">{{ busy.headline }}</p>
         <ul class="ml-5 mb-2">
           <li v-for="line in overloadLines" :key="line">{{ line }}</li>
           <li v-for="line in bandLines" :key="line">{{ line }}</li>
@@ -251,7 +257,7 @@ async function confirm() {
         <template v-if="isDraft">
           <p class="mb-1">To make it fit:</p>
           <ul class="ml-5">
-            <li v-for="fix in OVERLOAD_FIXES" :key="fix">{{ fix }}</li>
+            <li v-for="fix in busy.fixes" :key="fix">{{ fix }}</li>
           </ul>
         </template>
         </div>
@@ -299,7 +305,8 @@ async function confirm() {
             {{ plan.overloaded ? 'Confirm anyway' : 'Confirm plan' }}
           </v-btn>
           <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="generate">Generate again</v-btn>
-          <v-btn variant="text" :to="{ name: 'dashboard' }">Edit tasks or free time</v-btn>
+          <v-btn variant="text" :to="{ name: 'tasks' }" @click="week.select(week.selected.id)">Edit tasks</v-btn>
+          <v-btn variant="text" :to="{ name: 'members' }" @click="week.select(week.selected.id)">Free time</v-btn>
         </div>
         <p class="text-body-small text-secondary mt-2">
           Changing the tasks, free time or split discards this plan.
@@ -325,7 +332,7 @@ async function confirm() {
           <v-icon icon="mdi-check-circle-outline" color="success" size="small" aria-hidden="true" /> Possible fixes
         </h3>
         <ul class="ml-5 mb-3">
-          <li v-for="fix in OVERLOAD_FIXES" :key="fix">{{ fix }}</li>
+          <li v-for="fix in busy.fixes" :key="fix">{{ fix }}</li>
         </ul>
       </template>
       <p>

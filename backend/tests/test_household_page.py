@@ -113,3 +113,21 @@ async def test_another_households_members_are_never_touched():
     (bea,), _ = await household_with("Bea")
     await bea.request("DELETE", "/api/households/me", json={"confirm_name": "Home"})
     assert len((await alex.get("/api/households/me")).json()["members"]) == 2
+
+
+# --- removing a member (audit B12)
+
+async def test_an_admin_removes_a_member_with_the_leaving_rules():
+    (alex, bo, cris), ids = await household_with("Alex", "Bo", "Cris")
+    await split(alex, ids, Alex=40, Bo=35, Cris=25)
+    household = (await alex.request("DELETE", f"/api/households/me/members/{ids['Cris']}")).json()
+    assert {m["display_name"]: m["share_pct"] for m in household["members"]} == {"Alex": 53, "Bo": 47}
+    assert (await cris.get("/api/households/me")).json() is None
+
+
+async def test_removing_yourself_or_a_stranger_is_refused():
+    (alex, bo), ids = await household_with("Alex", "Bo")
+    (bea,), bea_ids = await household_with("Bea")
+    response = await alex.request("DELETE", f"/api/households/me/members/{ids['Alex']}")
+    assert response.status_code == 409 and response.json()["detail"] == "USE_LEAVE"
+    assert (await alex.request("DELETE", f"/api/households/me/members/{bea_ids['Bea']}")).status_code == 404

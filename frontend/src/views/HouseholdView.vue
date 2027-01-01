@@ -27,6 +27,7 @@ const newName = ref('')
 const nameBusy = ref(false)
 const nameError = ref('')
 const nameRule = (v) => (!!v?.trim() && v.trim().length <= 60) || 'From 1 to 60 characters'
+const displayNameRule = (v) => (!!v?.trim() && v.trim().length <= 50) || 'From 1 to 50 characters' // audit B9
 function startRename() {
   newName.value = household.value.name
   nameError.value = ''
@@ -48,10 +49,20 @@ async function saveName() {
 
 // --- join code ---
 const copied = ref(false)
+const copyFailed = ref(false)
 async function copyCode() {
-  await navigator.clipboard.writeText(household.value.join_code)
-  copied.value = true
-  setTimeout(() => (copied.value = false), 2000)
+  try {
+    await navigator.clipboard.writeText(household.value.join_code)
+    copied.value = true
+    setTimeout(() => (copied.value = false), 2000)
+  } catch {
+    // audit B11: no clipboard outside HTTPS (e.g. a local network address): select the code to copy by hand
+    copyFailed.value = true
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector('[data-testid="join-code"]'))
+    window.getSelection().removeAllRanges()
+    window.getSelection().addRange(range)
+  }
 }
 const newCodeDialog = ref(false)
 const codeBusy = ref(false)
@@ -84,13 +95,34 @@ async function toggleAdmin(member) {
   }
 }
 
+// --- removing someone (audit B12): the same rules as leaving ---
+const removing = ref(null) // the member being removed (the dialog is open)
+const removeBusy = ref(false)
+const removeError = ref('')
+function askRemove(member) {
+  removeError.value = ''
+  removing.value = member
+}
+async function removeIt() {
+  removeBusy.value = true
+  removeError.value = ''
+  try {
+    await session.removeMember(removing.value.user_id)
+    removing.value = null
+  } catch (e) {
+    removeError.value = errorMessage(e)
+  } finally {
+    removeBusy.value = false
+  }
+}
+
 // --- you: name and colour ---
 const myName = ref(session.user?.display_name ?? '')
 const profileBusy = ref(false)
 const profileError = ref('')
 const profileSaved = ref('')
 async function saveMyName() {
-  if (nameRule(myName.value) !== true || myName.value.trim() === session.user.display_name) return
+  if (displayNameRule(myName.value) !== true || myName.value.trim() === session.user.display_name) return
   profileBusy.value = true
   profileError.value = ''
   try {
@@ -192,6 +224,9 @@ async function deleteIt() {
                      @click="toggleAdmin(member)">
                 {{ member.role === 'admin' ? 'Remove admin' : 'Make admin' }}
               </v-btn>
+              <v-btn v-if="session.isAdmin && member.user_id !== session.user.id" size="small" variant="text"
+                     color="error" :aria-label="`Remove ${member.display_name} from the household`"
+                     @click="askRemove(member)">Remove</v-btn>
             </template>
           </MemberList>
           <p v-if="session.isAdmin && adminCount === 1" class="text-body-small text-secondary mt-2">
@@ -212,6 +247,7 @@ async function deleteIt() {
             <v-btn variant="tonal" color="primary" size="small" :prepend-icon="copied ? 'mdi-check' : 'mdi-content-copy'"
                    @click="copyCode">{{ copied ? 'Copied' : 'Copy' }}</v-btn>
           </div>
+          <p v-if="copyFailed" class="text-body-small text-secondary mt-2" role="status">Selected: copy it with Ctrl+C.</p>
           <v-btn variant="text" color="primary" size="small" class="mt-3 px-0" prepend-icon="mdi-refresh"
                  @click="newCodeDialog = true">Make a new code</v-btn>
         </v-card>
@@ -220,7 +256,7 @@ async function deleteIt() {
         <v-card class="pa-5 mb-4" data-testid="profile">
           <h2 class="text-title-large mb-3">You</h2>
           <v-form class="d-flex align-start ga-2" @submit.prevent="saveMyName">
-            <v-text-field v-model="myName" label="Your name" :rules="[nameRule]" counter="60" class="flex-grow-1" />
+            <v-text-field v-model="myName" label="Your name" :rules="[displayNameRule]" counter="50" class="flex-grow-1" />
             <v-btn type="submit" variant="tonal" color="primary" class="mt-2" :loading="profileBusy"
                    :disabled="myName.trim() === session.user.display_name">Save</v-btn>
           </v-form>
@@ -254,6 +290,13 @@ async function deleteIt() {
     <ConfirmDialog v-model="newCodeDialog" title="Make a new join code?" confirm-label="Make a new code"
                    :busy="codeBusy" :error="codeError" @confirm="makeNewCode">
       The current code stops working. People who are already members stay.
+    </ConfirmDialog>
+
+    <ConfirmDialog :model-value="!!removing" :title="`Remove ${removing?.display_name} from the household?`"
+                   confirm-label="Remove" tone="error" :busy="removeBusy" :error="removeError"
+                   @update:model-value="(open) => !open && (removing = null)" @confirm="removeIt">
+      Their share goes to the others. A week being prepared goes on without them; in a confirmed week their
+      unticked tasks count as missed. Their account stays.
     </ConfirmDialog>
 
     <ConfirmDialog v-model="leaveDialog" title="Leave the household?" confirm-label="Leave" tone="error"

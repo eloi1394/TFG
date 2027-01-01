@@ -5,7 +5,7 @@ import { useSessionStore } from '@/stores/session'
 import { useWeekStore } from '@/stores/week'
 import { errorMessage } from '@/api'
 import { dayDate, formatDate, todayIndex } from '@/format'
-import { nextStartDate, weekBarState } from '@/weekBar'
+import { nextStartDate, thisWeekStart, weekBarState } from '@/weekBar'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import WeekBarRow from '@/components/WeekBarRow.vue'
 
@@ -49,17 +49,22 @@ const starting = ref(false)
 const startError = ref('')
 const startDate = computed(() =>
   nextStartDate(new Date(), week.lastStart).toLocaleDateString(undefined, short))
+// audit B1: mid-week, with no week there yet, the household can start the week under way
+const thisMonday = computed(() => (week.open.length ? null : thisWeekStart(new Date(), week.lastStart)))
+const thisWeekDate = computed(() => thisMonday.value?.toLocaleDateString(undefined, short))
+const which = ref('this')
 
 function openStart() {
   startError.value = ''
   copyTasks.value = week.hasPreviousWeek
+  which.value = thisMonday.value ? 'this' : 'next'
   startOpen.value = true
 }
 async function startWeek() {
   starting.value = true
   startError.value = ''
   try {
-    await week.start(copyTasks.value && week.hasPreviousWeek)
+    await week.start(copyTasks.value && week.hasPreviousWeek, !!thisMonday.value && which.value === 'this')
     startOpen.value = false
     router.push({ name: 'tasks' })
   } catch (e) {
@@ -118,12 +123,18 @@ function follow(action) {
     </section>
   </template>
 
-  <ConfirmDialog v-model="startOpen" :title="`Start the week of ${startDate}?`" confirm-label="Start the week"
-                 :busy="starting" :error="startError" @confirm="startWeek">
+  <ConfirmDialog v-model="startOpen" :title="thisMonday ? 'Start a week?' : `Start the week of ${startDate}?`"
+                 confirm-label="Start the week" :busy="starting" :error="startError" @confirm="startWeek">
+    <v-radio-group v-if="thisMonday" v-model="which" hide-details density="compact" class="mb-2"
+                   aria-label="Which week">
+      <v-radio value="this" :label="`This week, from Monday ${thisWeekDate}`" />
+      <v-radio value="next" :label="`Next week, from Monday ${startDate}`" />
+    </v-radio-group>
+    <p v-if="thisMonday && which === 'this'" class="text-body-small text-secondary mb-2">
+      Days already past are part of it: enter 0 free time for them.
+    </p>
     <p class="mb-2">
-      Everyone can then enter their free time, and you add the week's tasks. It uses the household's current
-      split.
-      <template v-if="week.current">The week in course stays as it is.</template>
+      It uses the current split.<template v-if="week.current"> This week keeps running.</template>
     </p>
     <v-checkbox v-if="week.hasPreviousWeek" v-model="copyTasks" label="Copy last week's tasks" hide-details
                 density="compact" color="primary" />

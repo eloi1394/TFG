@@ -55,6 +55,10 @@ export const useWeekStore = defineStore('week', {
     hasDraftPlan() {
       return this.selected?.status === 'draft' && !!this.selected?.plan_generated_at
     },
+    // audit B8: the split always applies to the week being prepared, whichever week is on screen
+    preparingHasPlan() {
+      return !!this.preparing?.plan_generated_at
+    },
     statusLabel() {
       return this.current ? STATUS_LABELS[this.current.status] : 'Not started'
     },
@@ -63,8 +67,8 @@ export const useWeekStore = defineStore('week', {
     select(weekId) {
       this.selectedId = weekId
     },
-    async start(copyLastWeekTasks = false) {
-      const week = await api.startWeek(copyLastWeekTasks)
+    async start(copyLastWeekTasks = false, thisWeek = false) {
+      const week = await api.startWeek(copyLastWeekTasks, thisWeek)
       this.selectedId = week.id // the planning pages open on the new week
       await this.refresh()
     },

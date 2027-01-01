@@ -158,8 +158,8 @@ describe('RunningWeek', () => {
     await flushPromises()
     expect(w.find('[data-testid="pending"]').exists()).toBe(false)
     expect(w.text()).toContain('Done earlier this week (1)')
-    expect(w.text()).toContain('83 % of the tasks done.')
-    expect(w.text()).toContain('3 weeks in a row.')
+    expect(w.text()).toContain('83 % done')
+    expect(w.text()).toContain('3 weeks in a row')
     expect(w.text()).not.toContain('Later this week') // only the folded "done earlier" list
   })
 })

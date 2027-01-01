@@ -71,7 +71,7 @@ function draftState({ setup, plan, isAdmin, myId }) {
   if (plan) {
     return {
       state: 'review',
-      text: plan.overloaded ? 'Plan ready · busy week, some free time is exceeded' : 'Plan ready · it fits everyone',
+      text: plan.overloaded ? 'Plan ready · a busy week' : 'Plan ready',
       tone: plan.overloaded ? 'warning' : 'success',
       actions: [{ id: 'plan', label: isAdmin ? 'Review and confirm' : 'See the plan', to: { name: 'plan' },
         primary: isAdmin }],
@@ -95,11 +95,10 @@ function draftState({ setup, plan, isAdmin, myId }) {
   const others = missing.filter((m) => m.user_id !== myId).map((m) => m.display_name)
   let reason
   let actions = []
+  // audit B7: one wording for one person or several, including "you"
+  if (meMissing || others.length) reason = `free time missing: ${listNames(meMissing ? ['you', ...others] : others)}`
   if (meMissing) {
-    reason = others.length ? `you and ${listNames(others)} haven't entered your free time` : "you haven't entered your free time"
     actions = [{ id: 'free-time', label: 'Set my free time', to: { name: 'members', hash: '#free-time' }, primary: true }]
-  } else if (others.length) {
-    reason = `${listNames(others)} ${others.length > 1 ? "haven't" : "hasn't"} entered their free time`
   }
   if (setup && !setup.task_count) {
     reason = reason ? `${reason}; no tasks yet` : 'no tasks yet'
@@ -116,6 +115,16 @@ function draftState({ setup, plan, isAdmin, myId }) {
 
 // The Monday the next week will start on: the coming Monday (today if it's Monday), or the Monday after the
 // last week if that one is later. The same rule as the server (services/weeks.py, start_week).
+// Audit B1: the Monday of the week under way, if it can still be started (today isn't Monday, and no week of the
+// household starts on or after it); otherwise null. Lets a household that sets up mid-week start at once.
+export function thisWeekStart(today = new Date(), lastStartIso = null) {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  if (d.getDay() === 1) return null // a Monday: the next week starts today anyway
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  if (lastStartIso && new Date(`${lastStartIso}T00:00:00`) >= d) return null
+  return d
+}
+
 export function nextStartDate(today = new Date(), lastStartIso = null) {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   d.setDate(d.getDate() + ((8 - d.getDay()) % 7)) // getDay: Sunday 0, Monday 1

@@ -17,20 +17,30 @@ export function overloadLines(members) {
   })
 }
 
-// "Eloi has 20 min more than the agreed share"
+// "Eloi: 20 min above the agreed range"
 export function bandLines(members) {
   return members.filter((m) => m.band_deviation_min !== 0).map((m) => (m.band_deviation_min > 0
-    ? `${m.display_name} has ${m.band_deviation_min} min more than the agreed share`
-    : `${m.display_name} has ${-m.band_deviation_min} min less than the agreed share`))
+    ? `${m.display_name}: ${m.band_deviation_min} min above the agreed range`
+    : `${m.display_name}: ${-m.band_deviation_min} min below the agreed range`))
 }
 
-// The fixes of an overloaded week (sketch 5.1 "Solutions")
+// The fixes of a busy week (sketch 5.1 "Solutions")
 export const OVERLOAD_FIXES = [
   'Add free time on the busy days',
   'Allow more days for some tasks',
   'Remove or shorten tasks',
   'Remove pins',
 ]
+const SPLIT_FIXES = ['Allow more days for some tasks', 'Remove pins', 'Widen the tolerance or change the split']
+
+// Audit B5: a busy week is either over someone's free time or only outside the agreed split; say which, and offer
+// the fixes that apply.
+export function busyWeek(members) {
+  const overTime = members.some((m) => m.overload_min > 0)
+  return overTime
+    ? { headline: "A busy week: the tasks go over someone's free time.", fixes: OVERLOAD_FIXES }
+    : { headline: "A busy week: the agreed split can't be kept this week.", fixes: SPLIT_FIXES }
+}
 
 // How the planner did (sketch 6 metrics): optimal = the fairest plan; feasible = the best found in the time limit
 export function solveText(plan) {

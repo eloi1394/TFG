@@ -118,17 +118,26 @@ def coming_monday(today: date) -> date:
     return today + timedelta(days=(7 - today.weekday()) % 7)
 
 
-async def start_week(session: AsyncSession, household: Household, today: date | None = None) -> Week:
+async def start_week(session: AsyncSession, household: Household, today: date | None = None,
+                     this_week: bool = False) -> Week:
     """Start the household's next week as a draft, with the household's members, shares and tolerance.
     It starts on the coming Monday, or the Monday after the last week if that one is later, so the next week
     can be started while the current one runs. 409 WEEK_ALREADY_OPEN if a week is already being prepared (also
-    caught by the database if two admins start one at the same moment)."""
+    caught by the database if two admins start one at the same moment).
+    this_week (audit B1): the week under way instead, from its Monday (days already past are part of it); 409
+    THIS_WEEK_TAKEN if the household already has a week there."""
     if await get_draft_week(session, household.id):
         raise RuleViolation("WEEK_ALREADY_OPEN")
-    start = coming_monday(today or date.today())
+    today = today or date.today()
     last_start = await session.scalar(select(func.max(Week.start_date)).where(Week.household_id == household.id))
-    if last_start is not None and start <= last_start:
-        start = last_start + timedelta(days=7)
+    if this_week:
+        start = today - timedelta(days=today.weekday())
+        if last_start is not None and last_start >= start:
+            raise RuleViolation("THIS_WEEK_TAKEN")
+    else:
+        start = coming_monday(today)
+        if last_start is not None and start <= last_start:
+            start = last_start + timedelta(days=7)
     week = Week(household_id=household.id, start_date=start, status=WeekStatus.draft,
                 tolerance_pct=household.tolerance_pct)
     session.add(week)

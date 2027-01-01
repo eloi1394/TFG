@@ -88,7 +88,7 @@ async function saveSplit() {
 
     <!-- Admins: edit -->
     <v-form v-if="session.isAdmin" @submit.prevent="saveSplit">
-      <PlanDiscardWarning />
+      <PlanDiscardWarning for-preparing />
       <v-row dense>
         <v-col v-for="member in members" :key="member.user_id" cols="12" sm="6">
           <div class="d-flex align-center ga-2">

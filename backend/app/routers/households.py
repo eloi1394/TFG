@@ -72,6 +72,15 @@ async def change_member_role(user_id: uuid.UUID, body: RoleUpdate, session: Asyn
     return await my_household(session, my_id)
 
 
+@router.delete("/me/members/{user_id}", response_model=HouseholdRead)
+async def remove_member(user_id: uuid.UUID, session: AsyncSession = Depends(get_async_session),
+                        me: Membership = Depends(require_admin)):
+    """Admins only (audit B12): the same rules as leaving. 404 MEMBER_NOT_FOUND; 409 USE_LEAVE for oneself."""
+    my_id = me.user_id
+    await service.remove_member(session, me, user_id)
+    return await my_household(session, my_id)
+
+
 @router.put("/me/split", response_model=HouseholdRead)
 async def change_split(body: SplitUpdate, session: AsyncSession = Depends(get_async_session),
                        me: Membership = Depends(require_admin)):
