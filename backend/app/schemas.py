@@ -60,6 +60,14 @@ class MemberRead(BaseModel):
     share_pct: int
 
 
+class MemberAvailability(BaseModel):
+    """One member's saved free time of a week (U5). free_min is None until they save it for this week: a
+    suggestion copied from their last week isn't shown to the others."""
+    user_id: uuid.UUID
+    display_name: str
+    free_min: list[int] | None
+
+
 class HouseholdRead(BaseModel):
     id: int
     name: str

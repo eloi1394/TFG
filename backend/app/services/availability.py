@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.days import DAYS
 from app.errors import Forbidden
-from app.models import Availability, Week, WeekMember
-from app.schemas import AvailabilityRead
+from app.models import Availability, User, Week, WeekMember
+from app.schemas import AvailabilityRead, MemberAvailability
 from app.services.weeks import discard_plan, require_draft
 
 
@@ -48,3 +48,13 @@ async def set_my_availability(session: AsyncSession, week: Week, user_id: uuid.U
     await session.execute(delete(Availability).where(Availability.week_id == week.id, Availability.user_id == user_id))
     session.add_all(Availability(week_id=week.id, user_id=user_id, weekday=d, free_min=m) for d, m in enumerate(free_min))
     await session.commit()
+
+
+async def everyone_availability(session: AsyncSession, week: Week) -> list[MemberAvailability]:
+    """Every member of the week with their saved free time (U5: the week's table). Anyone in the household reads
+    it; each member still changes only their own (decision: each member enters their own free time)."""
+    members = (await session.execute(
+        select(WeekMember.user_id, User.display_name).join(User, User.id == WeekMember.user_id)
+        .where(WeekMember.week_id == week.id).order_by(WeekMember.created_at, User.display_name))).all()
+    return [MemberAvailability(user_id=user_id, display_name=name, free_min=await _saved(session, week.id, user_id))
+            for user_id, name in members]

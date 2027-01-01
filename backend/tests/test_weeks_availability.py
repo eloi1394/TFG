@@ -219,3 +219,34 @@ async def test_setup_warns_when_tasks_exceed_free_time():
     await alex.put(f"/api/weeks/{week['id']}/availability/me", json={"free_min": [60] * 7})
     setup = (await alex.get(f"/api/weeks/{week['id']}/setup")).json()
     assert setup["likely_overloaded"] is True and setup["ready_to_generate"] is True  # a warning, not a block
+
+
+# --- U5: everyone's free time of the week
+
+async def test_every_member_reads_everyones_saved_free_time():
+    (alex, bo), ids = await household_with("Alex", "Bo")
+    week = (await alex.post("/api/weeks")).json()
+    await bo.put(f"/api/weeks/{week['id']}/availability/me", json={"free_min": [30, 30, 30, 30, 30, 0, 120]})
+    for reader in (alex, bo):                                          # a member reads it as well as the admin
+        table = (await reader.get(f"/api/weeks/{week['id']}/availability")).json()
+        assert {m["display_name"]: m["free_min"] for m in table} == {
+            "Alex": None, "Bo": [30, 30, 30, 30, 30, 0, 120]}          # not saved yet: no numbers shown
+    assert {m["user_id"] for m in table} == {str(ids["Alex"]), str(ids["Bo"])}
+
+
+async def test_a_suggestion_from_last_week_isnt_shown_to_the_others():
+    (alex, bo), _ = await household_with("Alex", "Bo")
+    first = (await alex.post("/api/weeks")).json()
+    await bo.put(f"/api/weeks/{first['id']}/availability/me", json={"free_min": [60] * 7})
+    await set_status(first["id"], WeekStatus.closed)
+    second = (await alex.post("/api/weeks")).json()
+    assert (await bo.get(f"/api/weeks/{second['id']}/availability/me")).json()["prefilled_from"]  # Bo's own form
+    table = (await alex.get(f"/api/weeks/{second['id']}/availability")).json()
+    assert {m["display_name"]: m["free_min"] for m in table}["Bo"] is None
+
+
+async def test_nobody_reads_another_households_free_time():
+    (alex,), _ = await household_with("Alex")
+    week = (await alex.post("/api/weeks")).json()
+    (bea,), _ = await household_with("Bea")
+    assert (await bea.get(f"/api/weeks/{week['id']}/availability")).status_code == 404

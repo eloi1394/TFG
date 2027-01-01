@@ -163,6 +163,9 @@ with sync_playwright() as p:
     # --- free time: Eloi away Monday to Wednesday, Gisela not on Saturday
     set_free_time(eloi, [0, 0, 0, 60, 60, 120, 120])
     set_free_time(gisela, [30, 30, 30, 30, 30, 0, 120], old_address=True)
+    eloi.reload()                                                    # U5: everyone's week in one table
+    expect(eloi.locator("tbody tr", has_text="Gisela")).to_contain_text("4 h 30 min")
+    shot(eloi, "1c-free-time")
     nav(eloi, "Dashboard")
     nav(gisela, "Dashboard")
     expect(eloi.get_by_text("Everything is ready to generate the plan.")).to_be_visible()

@@ -45,7 +45,7 @@ this one (for the history on Results) and its running week is this week.
 | **Impossible week**: worked example 3 | `cris@example.com` | admin | **Plan → Generate plan**: no plan is possible, because the weekly shop is pinned to Dani on Saturday, when Dani isn't available. The screen says why and links to the task to fix it (e.g. allow Sunday too), then generate again |
 | | `dani@example.com` | member | Change your free time for Saturday, then the admin generates again |
 
-Try also: **Household** (join code, roles), **Members & free time** (the split and tolerance, your free time) and
+Try also: **Household** (join code, roles), **Members & free time** (everyone's free time in one table, the split with its steppers) and
 **Tasks** on the draft weeks (with the recommended tasks), and opening the app on a phone-sized window.
 
 ## 3. Without Docker
