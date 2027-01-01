@@ -15,6 +15,7 @@ import { DAYS, hours } from '@/format'
 import { useMemberColors } from '@/memberColors'
 import { intRule } from '@/rules'
 import { isFirstWeek, recommended, starterSet, taskBody, templateMinutes, totalMinutes, whenText } from '@/tasks'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // S4 Tasks and S4b task editor (US8, US9), redesigned in U4 (sketch 4, idea 3): the week's tasks as a table,
 // recommended tasks to add with one click, and "Start with a typical home" on a household's first week.
@@ -167,7 +168,7 @@ async function confirmDelete() {
   </PageHeader>
   <WeekPicker />
 
-  <v-card v-if="loading" class="pa-5"><v-progress-linear indeterminate aria-label="Loading the tasks" /></v-card>
+  <LoadingBlock v-if="loading" label="Loading the tasks" type="heading, table" />
 
   <v-card v-else-if="!week.selected" class="pa-5">
     <EmptyState title="No week started yet." icon="mdi-calendar-blank-outline">

@@ -8,6 +8,7 @@ import MemberAvatar from '@/components/ui/MemberAvatar.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ProgressRing from '@/components/ui/ProgressRing.vue'
 import StatCard from '@/components/ui/StatCard.vue'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // S13 Week results (US25, UC3 step 5): per member completion %, minutes planned vs done and drift from the
 // agreed split; the missed tasks; the overloaded mark. Calculated by the server, never stored.
@@ -48,14 +49,14 @@ function driftNote(m) {
 <template>
   <v-alert v-if="error" type="error" variant="tonal" role="alert">{{ error }}</v-alert>
 
-  <v-progress-linear v-else-if="!results" indeterminate aria-label="Loading the results" />
+  <LoadingBlock v-else-if="!results" label="Loading the results" type="heading, image, list-item-two-line" />
 
   <template v-else>
     <PageHeader :title="`Results of the week of ${formatDate(week.start_date)}`">
       <template #meta>
         <v-chip size="small" color="primary" variant="tonal">{{ closed ? 'Closed' : 'Still running' }}</v-chip>
         <v-chip v-if="results.overloaded" size="small" color="warning" variant="tonal" prepend-icon="mdi-alert-outline">
-          Overloaded
+          A busy week
         </v-chip>
       </template>
       <p v-if="results.overloaded">

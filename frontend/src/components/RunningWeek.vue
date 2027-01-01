@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import ProgressRing from '@/components/ui/ProgressRing.vue'
 import TaskCard from '@/components/ui/TaskCard.vue'
 import HouseholdWeek from '@/components/HouseholdWeek.vue'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // The dashboard while a week runs (U3, sketch 1; replaces S10 My tasks): Today, Pending (earlier days not ticked
 // yet), my progress, the rest of my week, the household week and a link to last week's results.
@@ -63,7 +64,7 @@ async function toggle(assignment, done) {
 
 <template>
   <p class="sr-only" role="status" aria-live="polite" data-testid="tick-announcement">{{ announcement }}</p>
-  <v-progress-linear v-if="loading" indeterminate aria-label="Loading the week" />
+  <LoadingBlock v-if="loading" label="Loading the week" type="heading, list-item-two-line, list-item-two-line, list-item-two-line" />
 
   <template v-else-if="plan">
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4" role="alert">{{ error }}</v-alert>

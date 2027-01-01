@@ -97,7 +97,7 @@ describe('GenerateSummary', () => {
 
   it('warns before generating an overloaded week, and members only read', () => {
     const w = mountSummary({ setup: { ...SETUP, likely_overloaded: true, free_min: 300 }, canGenerate: false })
-    expect(w.text()).toContain('the plan will be overloaded')
+    expect(w.text()).toContain('the plan will be a busy week')
     expect(w.text()).toContain('An admin generates the plan.')
   })
 })

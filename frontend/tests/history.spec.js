@@ -45,7 +45,7 @@ describe('HistoryView', () => {
     expect(items).toHaveLength(2)
     expect(items[0].text()).toContain('5 of 10 tasks done (50 %)')
     expect(items[0].text()).toContain('split not held')
-    expect(items[0].text()).toContain('overloaded')
+    expect(items[0].text()).toContain('busy week')
     expect(items[0].text()).toContain('Eloi: +12.5 points')
     expect(items[0].text()).toContain('Gisela: −12.5 points')
     expect(items[1].text()).toContain('split held')

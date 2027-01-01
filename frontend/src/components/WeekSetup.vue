@@ -87,7 +87,7 @@ const blockers = computed(() => {
           Free time this week: {{ hours(setup.free_min) }} for {{ hours(setup.task_min) }} of tasks.
         </p>
         <v-alert v-if="setup.likely_overloaded && setup.task_count" type="warning" variant="tonal" class="mt-3">
-          There are more task minutes than free time, so this week will probably be overloaded.
+          There are more task minutes than free time, so this will probably be a busy week.
         </v-alert>
       </v-card>
     </v-col>

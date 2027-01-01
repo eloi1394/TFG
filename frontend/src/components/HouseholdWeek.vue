@@ -56,7 +56,7 @@ const phoneDays = computed(() => {
             <span v-if="show === 'all'" class="text-body-small">· {{ row.isMe ? 'you' : row.member.display_name }}</span>
           </div>
         </template>
-        <p v-if="rows.every((r) => !r.days[d].length)" class="text-body-small text-secondary">Nothing</p>
+        <p v-if="rows.every((r) => !r.days[d].length)" class="text-body-small text-secondary">No tasks</p>
       </div>
     </div>
 

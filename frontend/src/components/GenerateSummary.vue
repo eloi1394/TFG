@@ -83,7 +83,7 @@ const shares = computed(() => props.setup.members.map((m) => ({
     <v-alert v-else-if="setup.likely_overloaded" type="warning" variant="tonal" class="mb-4" role="status">
       <span class="text-high-emphasis">
         There are more task minutes ({{ hours(setup.task_min) }}) than free time ({{ hours(setup.free_min) }}): the
-        plan will be overloaded. You can still generate it and decide then.
+        plan will be a busy week. You can still generate it and decide then.
       </span>
     </v-alert>
     <div class="d-flex align-center flex-wrap ga-3">

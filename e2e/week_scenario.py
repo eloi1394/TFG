@@ -198,7 +198,7 @@ with sync_playwright() as p:
     # --- overloaded week (S6), confirmed anyway (decision 4)
     nav(eloi, "Dashboard")
     eloi.get_by_test_id("week-bar").get_by_role("link", name="Generate plan").click()
-    expect(eloi.get_by_text("This plan is overloaded")).to_be_visible(timeout=15_000)
+    expect(eloi.get_by_text("A busy week: the tasks")).to_be_visible(timeout=15_000)
     expect(eloi.get_by_text("Gisela: 15 min over on Mon, Tue and Wed, 45 min in total").first).to_be_visible()
     shot(eloi, "3-overloaded")
     nav(gisela, "Plan")                                             # members see it before it's confirmed
@@ -262,7 +262,7 @@ with sync_playwright() as p:
     eloi.get_by_role("dialog").get_by_role("button", name="Close week").click()
     expect(eloi).to_have_url(re.compile(r"/results/\d+$"))
     expect(eloi.get_by_text("Missed tasks")).to_be_visible()
-    expect(eloi.get_by_text("Overloaded")).to_be_visible()
+    expect(eloi.get_by_text("A busy week")).to_be_visible()
     shot(eloi, "5-results")
     nav(gisela, "Results")                                          # U7: every closed week (US26)
     expect(gisela).to_have_url(f"{BASE}/results")

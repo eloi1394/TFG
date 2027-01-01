@@ -28,4 +28,6 @@ export function todayIndex(startIso) {
   return Math.round((today - start) / 86400000)
 }
 
-export const pct =(value) => `${Number(value).toFixed(value % 1 ? 1 : 0)} %`
+// "52.5 %", with the decimal mark of the user's language (U10: "52,5 %" in Catalan or Spanish).
+const pctFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+export const pct = (value) => `${pctFormat.format(Math.round(Number(value) * 10) / 10)} %`
