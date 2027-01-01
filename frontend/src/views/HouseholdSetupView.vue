@@ -47,7 +47,6 @@ async function logout() {
       </div>
       <PageHeader :title="`Hi ${session.user?.display_name}, set up your household`">
         <template #actions><v-btn variant="text" color="secondary" @click="logout">Log out</v-btn></template>
-        Create a new household, or join one someone has already created.
       </PageHeader>
 
       <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
@@ -57,7 +56,7 @@ async function logout() {
           <v-card class="pa-5 h-100">
             <h2 class="text-title-large mb-1">Create a household</h2>
             <p class="text-body-medium text-secondary mb-4">
-              You will be its admin and get a code to invite the others.
+              You'll be its admin and get an invite code.
             </p>
             <v-form @submit.prevent="create">
               <v-text-field v-model="name" label="Household name" maxlength="60" :rules="[required]" />
@@ -69,7 +68,7 @@ async function logout() {
           <v-card class="pa-5 h-100">
             <h2 class="text-title-large mb-1">Join a household</h2>
             <p class="text-body-medium text-secondary mb-4">
-              Enter the code an admin of the household gave you.
+              Ask an admin for the code.
             </p>
             <v-form @submit.prevent="join">
               <v-text-field v-model="code" label="Join code" maxlength="20" autocomplete="off" :rules="[required]" />

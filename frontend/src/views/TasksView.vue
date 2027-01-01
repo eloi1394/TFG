@@ -121,7 +121,7 @@ function openEdit(task) {
 const nameRule = (v) => (!!v?.trim() && v.trim().length <= 60) || 'From 1 to 60 characters'
 const durationRule = intRule(1, 1440, 'From 1 to 1440 minutes')
 const daysValid = computed(() => draft.value.days.length > 0)
-const pinOptions = computed(() => [{ title: 'Nobody: the planner decides', value: null },
+const pinOptions = computed(() => [{ title: 'Anyone', value: null },
   ...members.value.map((m) => ({ title: m.display_name, value: m.user_id }))])
 
 async function save() {
@@ -161,11 +161,10 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <PageHeader title="Tasks this week">
+  <PageHeader title="Tasks">
     <template v-if="canEdit" #actions>
       <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openNew">New task</v-btn>
     </template>
-    Duration counts hands-on minutes only. The planner gives each occurrence to one person on one of its days.
   </PageHeader>
   <WeekPicker />
 
@@ -173,28 +172,26 @@ async function confirmDelete() {
 
   <v-card v-else-if="!week.selected" class="pa-5">
     <EmptyState title="No week started yet." icon="mdi-calendar-blank-outline">
-      The tasks belong to a week: they can be added once an admin starts it on the dashboard.
+      An admin starts the week first.
       <template #actions>
         <v-btn :to="{ name: 'dashboard' }" color="primary" variant="tonal">Go to the dashboard</v-btn>
       </template>
     </EmptyState>
   </v-card>
 
-  <v-row v-else>
-    <v-col cols="12" :lg="canEdit && suggestions.length ? 8 : 12">
+  <v-row v-else dense>
+    <v-col cols="12" :lg="canEdit && suggestions.length ? 9 : 12">
       <v-card class="pa-5">
         <PlanDiscardWarning v-if="canEdit" />
-        <div class="d-flex align-center flex-wrap ga-2 mb-3">
-          <h2 class="text-title-large font-weight-bold">The week's tasks</h2>
+        <div v-if="tasks.length" class="d-flex align-center flex-wrap ga-2 mb-2">
           <v-spacer />
-          <span v-if="tasks.length" class="text-body-medium" data-testid="total">
+          <span class="text-body-medium" data-testid="total">
             {{ tasks.length }} {{ tasks.length === 1 ? 'task' : 'tasks' }} · <strong>{{ hours(totalMin) }}</strong> in total
           </span>
         </div>
 
         <EmptyState v-if="offerStarter" title="How would you like to start?" icon="mdi-home-outline">
-          Start with a typical home: {{ starterSet(templates).length }} common tasks, {{ hours(starterMin) }} a
-          week. Change or remove any of them afterwards.
+          {{ starterSet(templates).length }} common tasks, {{ hours(starterMin) }} a week. Edit them afterwards.
           <template #actions>
             <v-btn color="primary" variant="flat" prepend-icon="mdi-home-plus-outline" :loading="adding === 'starter'"
                    @click="addStarter">Start with a typical home</v-btn>
@@ -202,7 +199,7 @@ async function confirmDelete() {
           </template>
         </EmptyState>
         <EmptyState v-else-if="!tasks.length" title="No tasks yet." icon="mdi-format-list-checks">
-          <span v-if="canEdit">Add the household's tasks for this week, or pick some of the recommended ones.</span>
+          <span v-if="canEdit">Add one, or pick from the recommended.</span>
         </EmptyState>
 
         <v-list v-else-if="xs" class="py-0" data-testid="task-list">
@@ -214,7 +211,7 @@ async function confirmDelete() {
             </v-list-item-subtitle>
             <div class="mt-1">
               <MemberChip v-if="t.pinned_user_id" :name="nameOf(t.pinned_user_id)" :color="colorOf(t.pinned_user_id)" />
-              <span v-else class="text-body-small text-secondary">Planner decides</span>
+              <span v-else class="text-body-small text-secondary">Anyone</span>
             </div>
             <template v-if="canEdit" #append>
               <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${t.name}`" @click="openEdit(t)" />
@@ -254,7 +251,7 @@ async function confirmDelete() {
                 </td>
                 <td>
                   <MemberChip v-if="t.pinned_user_id" :name="nameOf(t.pinned_user_id)" :color="colorOf(t.pinned_user_id)" />
-                  <span v-else class="text-body-medium text-secondary">Planner decides</span>
+                  <span v-else class="text-body-medium text-secondary">Anyone</span>
                 </td>
                 <td v-if="canEdit" class="text-end text-no-wrap">
                   <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${t.name}`" @click="openEdit(t)" />
@@ -272,10 +269,9 @@ async function confirmDelete() {
       </v-card>
     </v-col>
 
-    <v-col v-if="canEdit && suggestions.length" cols="12" lg="4">
+    <v-col v-if="canEdit && suggestions.length" cols="12" lg="3">
       <v-card class="pa-5" data-testid="recommended">
-        <h2 class="text-title-large font-weight-bold">Recommended tasks</h2>
-        <p class="text-body-medium text-secondary mb-2">Common in most homes. Add one as it is, then edit it.</p>
+        <h2 class="text-title-large font-weight-bold mb-1">Recommended</h2>
         <v-list class="py-0 recommended-list" density="compact">
           <v-list-item v-for="t in suggestions" :key="t.key" class="px-0">
             <v-list-item-title class="font-weight-medium">{{ t.name }}</v-list-item-title>
@@ -301,8 +297,8 @@ async function confirmDelete() {
                       persistent-hint class="mb-3" />
 
         <v-radio-group v-model="draft.frequency" label="How often" hide-details class="mb-2">
-          <v-radio value="once" label="Once this week, on one of the days below (the planner picks)" />
-          <v-radio value="each_day" label="On every day selected below" />
+          <v-radio value="once" label="Once, on one of these days" />
+          <v-radio value="each_day" label="On each of these days" />
         </v-radio-group>
 
         <p class="text-body-medium mb-1" id="days-label">Days</p>
@@ -312,7 +308,7 @@ async function confirmDelete() {
         <p v-if="!daysValid" class="text-error text-body-small mb-2" role="alert">Choose at least one day.</p>
 
         <v-select v-model="draft.pinned_user_id" :items="pinOptions" label="Always done by" class="mt-3"
-                  hint="Pin a task that naturally belongs to someone. Its minutes still count toward their share."
+                  hint="The minutes count toward their share."
                   persistent-hint />
 
         <v-alert v-if="formError" type="error" variant="tonal" class="mt-3" role="alert">{{ formError }}</v-alert>

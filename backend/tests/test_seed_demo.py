@@ -20,7 +20,7 @@ async def demo(email):
 
 
 async def test_seeding_twice_adds_nothing_the_second_time():
-    assert await seed(today=WEDNESDAY) == ["Normal week", "Overloaded week", "Impossible week"]
+    assert await seed(today=WEDNESDAY) == ["Normal week", "Busy week", "Impossible week"]
     ana = await demo("ana@example.com")
     weeks = (await ana.get("/api/weeks")).json()
     assert await seed(today=WEDNESDAY) == []
@@ -32,9 +32,9 @@ async def test_reset_seeds_again_and_leaves_other_households_alone():
     await seed(today=WEDNESDAY)
     other = await signed_in("someone@example.com", "Someone")
     await other.post("/api/households", json={"name": "Not a demo"})
-    assert await seed(reset=True, today=WEDNESDAY) == ["Normal week", "Overloaded week", "Impossible week"]
+    assert await seed(reset=True, today=WEDNESDAY) == ["Normal week", "Busy week", "Impossible week"]
     assert (await other.get("/api/households/me")).json()["name"] == "Not a demo"
-    assert (await (await demo("bo@example.com")).get("/api/households/me")).json()["name"] == "Overloaded week"
+    assert (await (await demo("bo@example.com")).get("/api/households/me")).json()["name"] == "Busy week"
 
 
 async def test_normal_week_has_closed_weeks_with_results_and_a_running_one():

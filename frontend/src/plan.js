@@ -45,7 +45,7 @@ export function busyWeek(members) {
 // How the planner did (sketch 6 metrics): optimal = the fairest plan; feasible = the best found in the time limit
 export function solveText(plan) {
   const time = plan.solve_ms == null ? '' : ` in ${plan.solve_ms < 1000 ? `${plan.solve_ms} ms` : `${(plan.solve_ms / 1000).toFixed(1)} s`}`
-  if (plan.status === 'optimal') return `The fairest plan possible, found${time}`
+  if (plan.status === 'optimal') return `Fairest plan${time ? ` ·${time.replace(' in', '')}` : ''}`
   if (plan.status === 'feasible') return `The best plan found${time}; there may be a fairer one`
   return ''
 }

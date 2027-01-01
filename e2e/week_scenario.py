@@ -88,8 +88,8 @@ def set_free_time(page, minutes, old_address=False):
         nav(page, "Members & free time")
     for day, value in zip(("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"), minutes):
         page.get_by_label(f"{day}, minutes").fill(str(value))
-    page.get_by_role("button", name="Save for this week").click()
-    expect(page.get_by_text("Free time saved for this week.")).to_be_visible()
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
 
 
 def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
@@ -100,7 +100,7 @@ def add_task(page, name, minutes, every_day, days=None, pinned_to=None):
     dialog.get_by_label("Name").fill(name)
     dialog.get_by_label("Duration").fill(str(minutes))
     if every_day:
-        dialog.get_by_label("On every day selected below").check()
+        dialog.get_by_label("On each of these days").check()
     if days is not None:                       # all 7 are selected by default: untick the others
         for i, d in enumerate(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")):
             if i not in days:
@@ -173,14 +173,14 @@ with sync_playwright() as p:
     shot(eloi, "1c-free-time")
     nav(eloi, "Dashboard")
     nav(gisela, "Dashboard")
-    expect(eloi.get_by_text("Everything is ready to generate the plan.")).to_be_visible()
-    expect(eloi.get_by_test_id("week-bar").get_by_text("ready to generate the plan")).to_be_visible()
+    expect(eloi.get_by_test_id("setup-free-time")).to_contain_text("2 of 2 entered")
+    expect(eloi.get_by_test_id("week-bar").get_by_text("ready to generate")).to_be_visible()
     expect(gisela.get_by_role("link", name="Generate plan")).to_have_count(0)   # only admins generate
     step("both set their free time; only the admin can generate")
 
     # --- U6 sketch 5: the Plan page sums up the week before generating
     nav(eloi, "Plan")
-    expect(eloi.get_by_test_id("summary-tasks")).to_contain_text("4 tasks · 7 h this week")
+    expect(eloi.get_by_test_id("summary-tasks")).to_contain_text("4 tasks · 7 h")
     expect(eloi.get_by_test_id("summary-time")).to_contain_text("Gisela")
     expect(eloi.get_by_role("img", name="Agreed split: Eloi 60 %, Gisela 40 %")).to_be_visible()
     shot(eloi, "1b-before-generating")
@@ -206,16 +206,16 @@ with sync_playwright() as p:
     expect(eloi.get_by_text("Gisela: 15 min over on Mon, Tue and Wed, 45 min in total").first).to_be_visible()
     shot(eloi, "3-overloaded")
     nav(gisela, "Plan")                                             # members see it before it's confirmed
-    expect(gisela.get_by_text("an admin of the household will confirm it")).to_be_visible()
+    expect(gisela.get_by_text("Waiting for an admin to confirm")).to_be_visible()
     expect(gisela.get_by_role("button", name="Confirm anyway")).to_have_count(0)
-    expect(eloi.get_by_test_id("metrics")).to_contain_text("The fairest plan possible")   # U6 sketch 6
+    expect(eloi.get_by_test_id("metrics")).to_contain_text("Fairest plan")   # U6 sketch 6
     eloi.get_by_role("button", name="Confirm anyway").click()
     confirm = eloi.get_by_role("dialog")                             # U6 sketch 5.1: warnings and fixes
     expect(confirm.get_by_test_id("dialog-warnings")).to_contain_text("Gisela: 15 min over on Mon, Tue and Wed")
     expect(confirm.get_by_text("Add free time on the busy days")).to_be_visible()
     shot(eloi, "3b-confirm-anyway")
     confirm.get_by_role("button", name="Confirm anyway").click()
-    expect(eloi.get_by_text("Plan confirmed on")).to_be_visible()
+    expect(eloi.get_by_text("Plan confirmed").first).to_be_visible()
     step("overloaded plan shown with who is over and when; confirmed anyway")
 
     # --- running the week: each ticks only their own tasks
@@ -242,8 +242,8 @@ with sync_playwright() as p:
     expect(eloi.get_by_test_id("week-bar").get_by_text("2 of 16 tasks done")).to_be_visible()
 
     # --- plan the next week while this one runs: the running week stays locked
-    expect(gisela.get_by_role("button", name="Plan next week")).to_have_count(0)   # only admins start weeks
-    eloi.get_by_test_id("week-bar").get_by_role("button", name="Plan next week").click()
+    expect(gisela.get_by_role("button", name="Start next week")).to_have_count(0)   # only admins start weeks
+    eloi.get_by_test_id("week-bar").get_by_role("button", name="Start next week").click()
     expect(eloi.get_by_role("dialog").get_by_text("This week keeps running.")).to_be_visible()
     eloi.get_by_role("dialog").get_by_role("button", name="Start the week").click()
     expect(eloi).to_have_url(f"{BASE}/tasks")

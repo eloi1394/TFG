@@ -154,25 +154,24 @@ async function confirm() {
   </v-card>
 
   <template v-else>
-    <PageHeader :title="`${isConfirmed ? 'Household week' : 'Plan for the week'} of ${startDate}`">
+    <PageHeader title="Plan" :eyebrow="`Week of ${startDate}`">
       <template #meta>
         <v-chip size="small" color="primary" variant="tonal">{{ STATUS_LABELS[week.selected.status] }}</v-chip>
         <v-chip v-if="hasPlan && plan.overloaded" size="small" color="warning" variant="tonal"
                 prepend-icon="mdi-alert-outline">A busy week</v-chip>
       </template>
-      <p v-if="!isConfirmed && hasPlan && !session.isAdmin">
-        Not confirmed yet: an admin of the household will confirm it.
-      </p>
+      <!-- audit: the next step at the top, not 1.5 screens down -->
+      <template v-if="canGenerate && hasPlan && !generating" #actions>
+        <v-btn color="primary" variant="flat" :prepend-icon="plan.overloaded ? 'mdi-alert-outline' : 'mdi-check'"
+               @click="confirmDialog = true">
+          {{ plan.overloaded ? 'Confirm anyway' : 'Confirm plan' }}
+        </v-btn>
+        <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="generate">Generate again</v-btn>
+        <v-btn variant="text" :to="{ name: 'tasks' }" @click="week.select(week.selected.id)">Edit tasks</v-btn>
+        <v-btn variant="text" :to="{ name: 'members' }" @click="week.select(week.selected.id)">Free time</v-btn>
+      </template>
     </PageHeader>
     <WeekPicker />
-
-    <!-- S9 Confirmed -->
-    <v-alert v-if="isConfirmed" type="success" variant="tonal" class="mb-4" role="status">
-      <span class="text-high-emphasis">
-        Plan confirmed on {{ formatDate(week.selected.confirmed_at, { weekday: 'short', day: 'numeric', month: 'short' }) }}.
-        From now on the week only changes by ticking tasks.
-      </span>
-    </v-alert>
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4" role="alert">{{ error }}</v-alert>
 
     <!-- sketch 5: no plan yet on a draft week: what it will be made from, and Generate -->
@@ -181,7 +180,7 @@ async function confirm() {
 
     <!-- no plan generated yet, or discarded by an edit -->
     <v-card v-else-if="plan && !plan.status" class="pa-5">
-      <EmptyState title="No plan has been generated for this week yet." icon="mdi-calendar-question-outline">
+      <EmptyState title="No plan yet." icon="mdi-calendar-question-outline">
         <template v-if="!canGenerate">An admin will generate it.</template>
         <template #actions>
           <v-btn v-if="canGenerate && week.selectedSetup?.ready_to_generate" color="primary" variant="flat"
@@ -198,7 +197,7 @@ async function confirm() {
         <v-icon icon="mdi-close-circle-outline" color="error" aria-hidden="true" /> No plan is possible this week
       </h2>
       <p class="text-body-medium mb-3">
-        Some tasks can't be given to anyone. Fix the problems below, then generate the plan again.
+        Fix these, then generate again.
       </p>
       <v-list class="pa-0 mb-3" lines="three">
         <v-list-item v-for="(p, i) in plan.problems" :key="i" class="px-0">
@@ -243,44 +242,37 @@ async function confirm() {
     <!-- S6 Plan review -->
     <template v-else-if="hasPlan">
       <v-alert v-if="plan.status === 'feasible'" type="info" variant="tonal" class="mb-4" role="status">
-        The planner ran out of time; this is the best plan it found. It may not be the fairest possible.
-        <span v-if="canGenerate">You can confirm it or try again.</span>
+        Best plan found in 10 s; there may be a fairer one.
       </v-alert>
 
       <v-alert v-if="plan.overloaded" type="warning" variant="tonal" class="mb-4" role="status">
         <div class="text-high-emphasis">
         <p class="font-weight-medium mb-1">{{ busy.headline }}</p>
-        <ul class="ml-5 mb-2">
+        <ul class="ml-5">
           <li v-for="line in overloadLines" :key="line">{{ line }}</li>
           <li v-for="line in bandLines" :key="line">{{ line }}</li>
         </ul>
-        <template v-if="isDraft">
-          <p class="mb-1">To make it fit:</p>
-          <ul class="ml-5">
-            <li v-for="fix in busy.fixes" :key="fix">{{ fix }}</li>
-          </ul>
-        </template>
         </div>
       </v-alert>
 
-      <v-card class="pa-5 mb-4">
-        <h2 class="text-title-large mb-3">Who does what</h2>
-        <PlanGrid :plan="plan" />
-      </v-card>
-
-      <v-row class="mb-1">
-        <v-col cols="12" :md="isConfirmed ? 6 : 12">
-          <v-card class="pa-5 h-100" data-testid="metrics">
-            <h2 class="text-title-large mb-1">{{ isConfirmed ? 'Planned share' : 'Fair share' }}</h2>
+      <!-- sketch 6: the grid with the split beside it -->
+      <v-row dense>
+        <v-col cols="12" lg="8">
+          <v-card class="pa-5 h-100">
+            <h2 class="text-title-large mb-2">Who does what</h2>
+            <PlanGrid :plan="plan" />
+          </v-card>
+        </v-col>
+        <v-col cols="12" lg="4" class="d-flex flex-column ga-2">
+          <v-card class="pa-5" data-testid="metrics">
+            <h2 class="text-title-large mb-1">Split</h2>
             <p class="text-body-small text-secondary mb-3">
               <v-icon :icon="plan.status === 'optimal' ? 'mdi-check-decagram-outline' : 'mdi-timer-sand'" size="small"
                       aria-hidden="true" /> {{ solved }}
             </p>
             <FairnessMeter :plan="plan" />
           </v-card>
-        </v-col>
-        <v-col v-if="isConfirmed" cols="12" md="6">
-          <v-card class="pa-5 h-100" data-testid="progress">
+          <v-card v-if="isConfirmed" class="pa-5" data-testid="progress">
             <h2 class="text-title-large mb-3">Done so far</h2>
             <div v-for="m in progress" :key="m.user_id" class="mb-3">
               <div class="d-flex">
@@ -291,34 +283,17 @@ async function confirm() {
               <v-progress-linear :model-value="m.value" color="primary" height="8" rounded
                                  :aria-label="`${m.display_name}: ${m.done} of ${m.planned} minutes done`" />
             </div>
-            <p v-if="session.isAdmin" class="text-body-small text-secondary mt-3">
-              Close the week from the bar at the top when it ends; unticked tasks then count as missed.
-            </p>
           </v-card>
         </v-col>
       </v-row>
 
-      <v-card v-if="canGenerate" class="pa-5">
-        <div class="d-flex flex-wrap ga-2">
-          <v-btn color="primary" variant="flat" :prepend-icon="plan.overloaded ? 'mdi-alert-outline' : 'mdi-check'"
-                 @click="confirmDialog = true">
-            {{ plan.overloaded ? 'Confirm anyway' : 'Confirm plan' }}
-          </v-btn>
-          <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="generate">Generate again</v-btn>
-          <v-btn variant="text" :to="{ name: 'tasks' }" @click="week.select(week.selected.id)">Edit tasks</v-btn>
-          <v-btn variant="text" :to="{ name: 'members' }" @click="week.select(week.selected.id)">Free time</v-btn>
-        </div>
-        <p class="text-body-small text-secondary mt-2">
-          Changing the tasks, free time or split discards this plan.
-        </p>
-      </v-card>
     </template>
   </template>
 
   <ConfirmDialog v-if="plan" v-model="confirmDialog"
-                 :title="plan.overloaded ? 'Confirm an overloaded plan?' : 'Confirm the plan?'"
+                 :title="plan.overloaded ? 'Confirm a busy week?' : 'Confirm the plan?'"
                  :confirm-label="plan.overloaded ? 'Confirm anyway' : 'Confirm'"
-                 :cancel-label="plan.overloaded ? 'Back, to fix them' : 'Cancel'" :busy="confirming"
+                 :cancel-label="plan.overloaded ? 'Back' : 'Cancel'" :busy="confirming"
                  :error="confirmError" @confirm="confirm">
       <template v-if="plan.overloaded">
         <h3 class="text-title-small font-weight-bold d-flex align-center ga-1 mb-1">
@@ -335,9 +310,6 @@ async function confirm() {
           <li v-for="fix in busy.fixes" :key="fix">{{ fix }}</li>
         </ul>
       </template>
-      <p>
-        After confirming, the tasks, free time and split of this week can't change any more. Everyone can then tick
-        their tasks.
-      </p>
+      <p>After this, only ticking changes the week.</p>
   </ConfirmDialog>
 </template>

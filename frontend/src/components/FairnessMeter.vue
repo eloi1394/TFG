@@ -19,7 +19,7 @@ const rows = computed(() => props.plan.members.map((m) => {
     lo,
     hi,
     inside: dev === 0,
-    note: dev === 0 ? 'inside the agreed range'
+    note: dev === 0 ? 'in range'
       : dev > 0 ? `${dev} min more than the agreed range` : `${-dev} min less than the agreed range`,
   }
 }))
@@ -48,7 +48,7 @@ const rows = computed(() => props.plan.members.map((m) => {
         {{ m.note }}
       </div>
     </div>
-    <p class="text-body-small text-secondary">The outlined part of each bar is the agreed range.</p>
+    <p class="text-body-small text-secondary">Outline = agreed range</p>
   </div>
 </template>
 

@@ -185,7 +185,7 @@ async function deleteIt() {
 
 <template>
   <template v-if="household">
-    <PageHeader title="Household">Who lives here, how to invite someone, and your own name and colour.</PageHeader>
+    <PageHeader title="Household" />
 
     <v-row>
       <v-col cols="12" md="7">
@@ -194,8 +194,7 @@ async function deleteIt() {
           <div class="d-flex align-center ga-4 flex-wrap">
             <span class="household-badge" aria-hidden="true">{{ initials(household.name) }}</span>
             <div v-if="!editingName" class="flex-grow-1 min-w-0">
-              <p class="text-body-small text-secondary">Household</p>
-              <h2 class="text-headline-small font-weight-bold text-truncate">{{ household.name }}</h2>
+              <h2 class="text-title-large font-weight-bold text-truncate">{{ household.name }}</h2>
               <p class="text-body-medium text-secondary">
                 {{ members.length }} {{ members.length === 1 ? 'member' : 'members' }}
               </p>
@@ -230,7 +229,7 @@ async function deleteIt() {
             </template>
           </MemberList>
           <p v-if="session.isAdmin && adminCount === 1" class="text-body-small text-secondary mt-2">
-            The household needs at least one admin: make someone else admin before removing your own role.
+            At least one admin is needed.
           </p>
           <v-alert v-if="roleError" type="error" variant="tonal" class="mt-3" role="alert">{{ roleError }}</v-alert>
         </v-card>
@@ -239,8 +238,7 @@ async function deleteIt() {
       <v-col cols="12" md="5">
         <!-- join code -->
         <v-card v-if="session.isAdmin" class="pa-5 mb-4">
-          <h2 class="text-title-large mb-1">Invite someone</h2>
-          <p class="text-body-medium text-secondary mb-3">Share this code with the people you live with.</p>
+          <h2 class="text-title-large mb-2">Invite someone</h2>
           <div class="d-flex align-center ga-2">
             <code class="join-code text-title-large font-weight-bold" data-testid="join-code">{{ household.join_code }}</code>
             <v-spacer />
@@ -260,7 +258,7 @@ async function deleteIt() {
             <v-btn type="submit" variant="tonal" color="primary" class="mt-2" :loading="profileBusy"
                    :disabled="myName.trim() === session.user.display_name">Save</v-btn>
           </v-form>
-          <p class="text-body-medium mb-2" id="colour-label">Your colour on every page</p>
+          <p class="text-body-medium mb-2" id="colour-label">Colour</p>
           <div class="d-flex flex-wrap ga-2" role="radiogroup" aria-labelledby="colour-label">
             <button v-for="(c, i) in MEMBER_COLORS" :key="c.name" type="button" class="swatch" role="radio"
                     :aria-checked="me?.color_index === i" :aria-label="c.name"
@@ -289,7 +287,7 @@ async function deleteIt() {
 
     <ConfirmDialog v-model="newCodeDialog" title="Make a new join code?" confirm-label="Make a new code"
                    :busy="codeBusy" :error="codeError" @confirm="makeNewCode">
-      The current code stops working. People who are already members stay.
+      The old code stops working.
     </ConfirmDialog>
 
     <ConfirmDialog :model-value="!!removing" :title="`Remove ${removing?.display_name} from the household?`"
@@ -301,10 +299,8 @@ async function deleteIt() {
 
     <ConfirmDialog v-model="leaveDialog" title="Leave the household?" confirm-label="Leave" tone="error"
                    :busy="optionBusy" :error="optionError" @confirm="leave">
-      <p class="mb-2">Your share of the split goes to the others, in proportion to theirs.</p>
-      <p class="mb-2">A week being prepared goes on without you. A confirmed week stays as it is: your unticked
-        tasks there count as missed.</p>
-      <p>Your account stays; you can create or join another household.</p>
+      Your share goes to the others. A week being prepared goes on without you; in a confirmed week your unticked
+      tasks count as missed. Your account stays.
     </ConfirmDialog>
 
     <ConfirmDialog v-model="deleteDialog" title="Delete the household?" confirm-label="Delete for everyone"

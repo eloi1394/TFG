@@ -59,7 +59,7 @@ describe('HistoryView', () => {
     expect(w.text()).toContain('Weeks in a row')
     expect(w.text()).toContain('2 weeks')
     expect(w.text()).toContain('0 weeks')
-    expect(w.text()).toContain('80 % or more')
+    expect(w.text()).toContain('80 % done, in a row')
     expect(w.findComponent(TrendBars).exists()).toBe(true)
   })
 

@@ -36,8 +36,8 @@ watch(() => route.params.weekId, load, { immediate: true })
 const closed = computed(() => results.value?.status === 'closed')
 
 function driftText(m) {
-  if (m.done_pct === null) return 'Nothing done, so no share to compare'
-  return `Did ${pct(m.done_pct)} of the minutes done, agreed ${m.share_pct} % ± ${results.value.tolerance_pct}`
+  if (m.done_pct === null) return 'Nothing done'
+  return `${pct(m.done_pct)} of the work · agreed ${m.share_pct} ± ${results.value.tolerance_pct} %`
 }
 function driftNote(m) {
   if (m.drift_pct === null) return ''
@@ -59,15 +59,12 @@ function driftNote(m) {
           A busy week
         </v-chip>
       </template>
-      <p v-if="results.overloaded">
-        The plan of this week was confirmed although the tasks didn't fit everyone's free time.
-      </p>
     </PageHeader>
 
     <v-row class="mb-2">
       <v-col cols="12" sm="6">
         <StatCard tone="primary" label="Tasks done" :value="`${results.tasks_done} of ${results.tasks_planned}`"
-                  :hint="results.completion_pct !== null ? `${pct(results.completion_pct)} of the week's tasks` : ''" />
+                  :hint="results.completion_pct !== null ? pct(results.completion_pct) : ''" />
       </v-col>
       <v-col cols="12" sm="6">
         <StatCard label="Time done" :value="`${hours(results.done_min)} of ${hours(results.planned_min)}`" />
@@ -89,7 +86,7 @@ function driftNote(m) {
             </ProgressRing>
             <div>
               <p class="text-body-medium">{{ m.tasks_done }} of {{ m.tasks_planned }} tasks done</p>
-              <p class="text-body-medium text-secondary">{{ m.done_min }} of {{ m.planned_min }} min planned</p>
+              <p class="text-body-medium text-secondary">{{ m.done_min }} / {{ m.planned_min }} min</p>
             </div>
           </div>
           <p class="text-body-medium">{{ driftText(m) }}</p>
@@ -104,7 +101,7 @@ function driftNote(m) {
 
     <v-card class="pa-5 mt-4">
       <h2 class="text-title-large mb-2">{{ closed ? 'Missed tasks' : 'Not done yet' }}</h2>
-      <p v-if="!results.missed.length" class="text-body-medium">None: every task was done.</p>
+      <p v-if="!results.missed.length" class="text-body-medium">None.</p>
       <v-list v-else density="compact" class="pa-0">
         <v-list-item v-for="t in results.missed" :key="t.assignment_id" class="px-0">
           <v-list-item-title>{{ t.task_name }} · {{ t.duration_min }} min</v-list-item-title>

@@ -22,30 +22,17 @@ const week = useWeekStore()
 const lastClosed = computed(() => week.lastClosed)
 
 const title = computed(() => `${greeting(new Date().getHours())}, ${session.user.display_name}`)
-const eyebrow = computed(() =>
-  `${formatDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} · ${session.household.name}`)
-const weekOf = computed(() =>
-  week.current ? formatDate(week.current.start_date, { weekday: 'long', day: 'numeric', month: 'long' }) : '')
-const confirmedOn = computed(() =>
-  formatDate(week.current?.confirmed_at, { weekday: 'short', day: 'numeric', month: 'short' }))
+// the week's status is in the week bar (audit: said once, not three times)
+const eyebrow = computed(() => formatDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' }))
 </script>
 
 <template>
   <PageHeader :title="title" :eyebrow="eyebrow">
-    <template v-if="week.current" #meta>
-      <v-chip size="small" color="primary" variant="tonal">{{ week.statusLabel }}</v-chip>
-    </template>
     <template v-if="week.current?.status === 'confirmed'" #actions>
       <v-btn :to="{ name: 'plan' }" color="primary" variant="tonal" prepend-icon="mdi-calendar-check-outline"
              @click="week.select(week.current.id)">
         See the plan
       </v-btn>
-    </template>
-    <template v-if="week.current?.status === 'draft'">
-      Week of {{ weekOf }}. Everyone sets their free time, an admin adds the tasks, then the plan is generated.
-    </template>
-    <template v-else-if="week.current?.status === 'confirmed'">
-      Week of {{ weekOf }}. Plan confirmed on {{ confirmedOn }}. Tick your tasks as you do them.
     </template>
   </PageHeader>
 
@@ -57,10 +44,7 @@ const confirmedOn = computed(() =>
   <v-card v-else-if="!week.current" class="pa-5">
     <EmptyState :title="lastClosed ? 'The next week has not started yet.' : 'No week has been started yet.'"
                 icon="mdi-calendar-blank-outline">
-      <p v-if="session.isAdmin">
-        Start it from the bar above: everyone can then enter their free time, and you add the week's tasks.
-      </p>
-      <p v-else>An admin of the household will start the week.</p>
+      <p v-if="session.isAdmin">Start it from the bar above.</p>
       <template v-if="lastClosed" #actions>
         <v-btn :to="{ name: 'week-results', params: { weekId: lastClosed.id } }" color="primary" variant="tonal"
                prepend-icon="mdi-chart-bar">See last week's results</v-btn>

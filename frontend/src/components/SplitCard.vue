@@ -81,9 +81,8 @@ async function saveSplit() {
 <template>
   <v-card class="pa-5">
     <h2 class="text-title-large mb-1">Agreed split</h2>
-    <p class="text-body-medium text-secondary mb-4">
-      The share of the week's task minutes each person agreed to do. The plan keeps everyone within their
-      share ± the tolerance whenever free time allows.
+    <p class="text-body-medium text-secondary mb-3">
+      Share of the task minutes per person. The plan stays within share ± tolerance when free time allows.
     </p>
 
     <!-- Admins: edit -->
@@ -98,7 +97,7 @@ async function saveSplit() {
                    :disabled="(asNumber(shares[member.user_id]) || 0) <= 0" @click="step(member.user_id, -STEP)" />
             <v-text-field :model-value="shares[member.user_id]" type="number" min="0" max="100"
                           :label="`${member.display_name}'s share`" suffix="%" :rules="[shareRule]"
-                          :hint="`Band: ${band(asNumber(shares[member.user_id]) || 0, asNumber(tolerance) || 0)}`"
+                          :hint="`${band(asNumber(shares[member.user_id]) || 0, asNumber(tolerance) || 0)}`"
                           persistent-hint class="share-field"
                           @update:model-value="(v) => typed(member.user_id, v)" />
             <v-btn icon="mdi-plus" size="small" variant="tonal" class="mb-5"
@@ -115,7 +114,7 @@ async function saveSplit() {
       <div class="d-flex align-center flex-wrap ga-3 mt-4">
         <span aria-live="polite" :class="total === 100 ? 'text-success' : 'text-error'">
           <v-icon :icon="total === 100 ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline'" aria-hidden="true" />
-          {{ remainingText(left) }}<span v-if="left !== 0">: the shares must add up to 100 %</span>
+          {{ remainingText(left) }}
         </span>
         <v-spacer />
         <v-btn variant="text" :disabled="!changed || splitBusy" @click="resetSplit">Undo changes</v-btn>
@@ -124,7 +123,7 @@ async function saveSplit() {
         </v-btn>
       </div>
       <v-alert v-if="splitSaved && !changed" type="success" variant="tonal" class="mt-3" role="status">
-        Split saved. It applies to the week being prepared and the next ones; a confirmed week keeps its split.
+        Saved. Applies from the week being prepared.
       </v-alert>
       <v-alert v-if="splitError" type="error" variant="tonal" class="mt-3" role="alert">{{ splitError }}</v-alert>
     </v-form>
@@ -137,13 +136,12 @@ async function saveSplit() {
           <template #append>
             <span>{{ member.share_pct }} %</span>
             <span class="text-secondary ml-3 d-none d-sm-inline">
-              band {{ band(member.share_pct, household.tolerance_pct) }}
+              {{ band(member.share_pct, household.tolerance_pct) }}
             </span>
           </template>
         </v-list-item>
       </v-list>
-      <p class="text-body-medium mt-2">Tolerance ± {{ household.tolerance_pct }} %</p>
-      <p class="text-body-small text-secondary">Only an admin can change the split.</p>
+      <p class="text-body-small text-secondary mt-2">± {{ household.tolerance_pct }} % · set by an admin</p>
     </template>
   </v-card>
 </template>

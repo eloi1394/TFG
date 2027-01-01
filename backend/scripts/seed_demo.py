@@ -2,8 +2,8 @@
 
 1. "Normal week" (Ana, Ben, Carla): four closed weeks before this one, with results that vary, and this week
    confirmed and partly ticked: the dashboard, closing, one week's results and the history can be tried at once.
-2. "Overloaded week" (Alex, Bo): worked example 2 of CA2 as a draft week, ready to generate. Alex is away Monday
-   to Wednesday, so the plan is overloaded and the admin can "Confirm anyway".
+2. "Busy week" (Alex, Bo): worked example 2 of CA2 as a draft week, ready to generate. Alex is away Monday
+   to Wednesday, so the plan is a busy week and the admin can "Confirm anyway".
 3. "Impossible week" (Cris, Dani): worked example 3 as a draft week. The weekly shop is pinned to Dani on
    Saturday, when Dani isn't available: no plan is possible, and the screen says why and how to fix it.
 
@@ -41,7 +41,7 @@ HOUSEHOLDS = {
         ("Ben", "ben@example.com", 35, [60, 90, 60, 90, 60, 60, 120]),
         ("Carla", "carla@example.com", 25, [60, 60, 90, 60, 60, 120, 60]),
     ],
-    "Overloaded week": [  # worked example 2
+    "Busy week": [  # worked example 2
         ("Alex", "alex@example.com", 60, [0, 0, 0, 60, 60, 120, 120]),
         ("Bo", "bo@example.com", 40, [30, 30, 30, 30, 30, 0, 120]),
     ],
@@ -174,8 +174,8 @@ async def normal_week(today):
 
 
 async def overloaded_week():
-    clients, _ids = await create_household("Overloaded week")
-    await draft_week("Overloaded week", clients, example_tasks([5, 6]))
+    clients, _ids = await create_household("Busy week")
+    await draft_week("Busy week", clients, example_tasks([5, 6]))
 
 
 async def impossible_week():
@@ -202,7 +202,7 @@ async def seed(reset=False, today=None):
         existing = set((await session.scalars(select(User.email).where(User.email.in_(EMAILS)))).all())
     added = []
     for name, build in (("Normal week", lambda: normal_week(today or date.today())),
-                        ("Overloaded week", overloaded_week), ("Impossible week", impossible_week)):
+                        ("Busy week", overloaded_week), ("Impossible week", impossible_week)):
         admin_email = HOUSEHOLDS[name][0][1]
         if admin_email in existing:
             continue

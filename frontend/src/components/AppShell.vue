@@ -51,7 +51,7 @@ async function logout() {
   <a href="#main-content" class="skip-link">Skip to content</a>
 
   <!-- desktop and tablet: sidebar (a rail of icons on tablets) -->
-  <v-navigation-drawer v-if="!xs" permanent :rail="!mdAndUp" :width="256" :rail-width="76" color="surface"
+  <v-navigation-drawer v-if="!xs" permanent :rail="!mdAndUp" :width="240" :rail-width="76" color="surface"
                        border="e">
     <div class="d-flex align-center ga-3" :class="mdAndUp ? 'px-5 py-5' : 'justify-center py-5'">
       <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="20" /></span>
@@ -135,7 +135,7 @@ async function logout() {
   </v-bottom-navigation>
 
   <v-main id="main-content" class="bg-background" tabindex="-1">
-    <v-container class="py-6 py-md-8 px-4 px-md-8" style="max-width: 1100px">
+    <v-container class="py-4 py-md-5 px-3 px-md-6" style="max-width: 1440px">
       <WeekBar />
       <router-view />
     </v-container>

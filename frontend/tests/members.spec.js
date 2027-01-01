@@ -59,8 +59,8 @@ describe('FreeTimeCard', () => {
     expect(rows[0].findAll('input')).toHaveLength(7) // mine
     expect(rows[1].findAll('input')).toHaveLength(0) // Gisela's: read-only
     expect(rows[1].text()).toContain('4 h 30 min')
-    expect(rows[2].text()).toContain('Not entered yet')
-    expect(w.find('[data-testid="missing-free-time"]').text()).toBe('Still to enter theirs: Ana.')
+    expect(rows[2].text()).toContain('Not entered')
+    expect(w.find('[data-testid="missing-free-time"]').text()).toBe('Not entered: Ana.')
   })
 })
 

@@ -31,7 +31,7 @@ describe('plan.js', () => {
   })
 
   it('says how the planner did', () => {
-    expect(solveText({ status: 'optimal', solve_ms: 240 })).toBe('The fairest plan possible, found in 240 ms')
+    expect(solveText({ status: 'optimal', solve_ms: 240 })).toBe('Fairest plan · 240 ms')
     expect(solveText({ status: 'feasible', solve_ms: 10000 })).toBe('The best plan found in 10.0 s; there may be a fairer one')
     expect(solveText({ status: 'infeasible', solve_ms: 5 })).toBe('')
   })
@@ -76,7 +76,7 @@ function mountSummary(props) {
 describe('GenerateSummary', () => {
   it('summarises the tasks, the free time and the split, and offers Generate to admins', async () => {
     const w = mountSummary({ canGenerate: true })
-    expect(w.find('[data-testid="summary-tasks"]').text()).toContain('7 tasks · 7 h this week')
+    expect(w.find('[data-testid="summary-tasks"]').text()).toContain('7 tasks · 7 h')
     expect(w.find('[data-testid="summary-tasks"]').text()).toContain('and 2 more')
     expect(w.find('[data-testid="summary-time"]').text()).toContain('Gisela')
     expect(w.find('[data-testid="summary-time"]').text()).toContain('4 h')
@@ -97,7 +97,7 @@ describe('GenerateSummary', () => {
 
   it('warns before generating an overloaded week, and members only read', () => {
     const w = mountSummary({ setup: { ...SETUP, likely_overloaded: true, free_min: 300 }, canGenerate: false })
-    expect(w.text()).toContain('the plan will be a busy week')
+    expect(w.text()).toContain('expect a busy')
     expect(w.text()).toContain('An admin generates the plan.')
   })
 })

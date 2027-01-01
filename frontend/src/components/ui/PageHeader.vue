@@ -8,14 +8,21 @@ defineProps({
 </script>
 
 <template>
-  <header class="page-header mb-5">
+  <header class="page-header mb-3">
     <p v-if="eyebrow" class="text-body-medium text-secondary font-weight-medium mb-1">{{ eyebrow }}</p>
     <div class="d-flex align-center flex-wrap ga-3">
-      <h1 class="text-headline-small font-weight-bold">{{ title }}</h1>
+      <h1 class="page-title font-weight-bold">{{ title }}</h1>
       <div v-if="$slots.meta" class="d-flex flex-wrap ga-2"><slot name="meta" /></div>
       <v-spacer />
       <div v-if="$slots.actions" class="d-flex flex-wrap ga-2"><slot name="actions" /></div>
     </div>
-    <div v-if="$slots.default" class="text-body-medium text-secondary mt-2"><slot /></div>
+    <div v-if="$slots.default" class="text-body-medium text-secondary mt-1"><slot /></div>
   </header>
 </template>
+
+<style scoped>
+.page-title {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+</style>
