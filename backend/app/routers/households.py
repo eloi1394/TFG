@@ -1,13 +1,14 @@
 """Household endpoints. Every endpoint works on the logged-in user's own household only (NF1)."""
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_async_session
-from app.deps import require_admin
+from app.deps import current_membership, require_admin
 from app.models import Membership, Role, User
-from app.schemas import HouseholdCreate, HouseholdJoin, HouseholdRead, MemberRead, RoleUpdate, SplitUpdate
+from app.schemas import (MEMBER_COLOR_COUNT, ColorUpdate, HouseholdCreate, HouseholdDelete, HouseholdJoin,
+                         HouseholdRead, HouseholdRename, MemberRead, RoleUpdate, SplitUpdate)
 from app.services import households as service
 from app.users import current_active_user
 
@@ -23,8 +24,10 @@ def to_read(me: Membership) -> HouseholdRead:
         my_role=me.role,
         join_code=household.join_code if me.role == Role.admin else None,
         members=[
-            MemberRead(user_id=m.user_id, display_name=m.user.display_name, role=m.role, share_pct=m.share_pct)
-            for m in sorted(household.memberships, key=lambda m: m.id)
+            MemberRead(user_id=m.user_id, display_name=m.user.display_name, role=m.role, share_pct=m.share_pct,
+                       # the chosen colour, otherwise by order of joining (as before U8)
+                       color_index=m.color_index if m.color_index is not None else i % MEMBER_COLOR_COUNT)
+            for i, m in enumerate(sorted(household.memberships, key=lambda m: m.id))
         ],
     )
 
@@ -76,3 +79,47 @@ async def change_split(body: SplitUpdate, session: AsyncSession = Depends(get_as
     my_id = me.user_id
     await service.set_split(session, me, body.tolerance_pct, [(s.user_id, s.share_pct) for s in body.shares])
     return await my_household(session, my_id)
+
+
+# --- U8: the household page ---
+
+@router.patch("/me", response_model=HouseholdRead)
+async def rename_household(body: HouseholdRename, session: AsyncSession = Depends(get_async_session),
+                           me: Membership = Depends(require_admin)):
+    my_id = me.user_id
+    await service.rename(session, me, body.name)
+    return await my_household(session, my_id)
+
+
+@router.post("/me/join-code", response_model=HouseholdRead)
+async def make_new_join_code(session: AsyncSession = Depends(get_async_session),
+                             me: Membership = Depends(require_admin)):
+    """Admins only: a new join code; the old one stops working."""
+    my_id = me.user_id
+    await service.new_join_code(session, me)
+    return await my_household(session, my_id)
+
+
+@router.put("/me/color", response_model=HouseholdRead)
+async def choose_my_color(body: ColorUpdate, session: AsyncSession = Depends(get_async_session),
+                          me: Membership = Depends(current_membership)):
+    """Any member chooses their own colour."""
+    my_id = me.user_id
+    await service.set_color(session, me, body.color_index)
+    return await my_household(session, my_id)
+
+
+@router.post("/me/leave", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_household(session: AsyncSession = Depends(get_async_session),
+                          me: Membership = Depends(current_membership)):
+    """409 ONLY_MEMBER (delete it instead) or LAST_ADMIN."""
+    await service.leave(session, me)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_household(body: HouseholdDelete, session: AsyncSession = Depends(get_async_session),
+                           me: Membership = Depends(require_admin)):
+    """Admins only; the household's name typed to confirm (409 NAME_DOES_NOT_MATCH). Deletes its weeks too."""
+    await service.delete_household(session, me, body.confirm_name)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
