@@ -27,6 +27,12 @@ To stop it, press Ctrl+C (or `docker compose down`). The data is kept in a Docke
 | Put the demo households back as they were at the start | `docker compose exec app python scripts/seed_demo.py --reset` (while it runs) |
 | Delete everything, including accounts you created | `docker compose down -v` |
 | Use another port, e.g. 8080 | change `"8000:8000"` to `"8080:8000"` in `docker-compose.yml` |
+| Start without the demo households (your own household only) | `TFG_DEMO=0 docker compose up --build` (PowerShell: `$env:TFG_DEMO=0; docker compose up --build`) |
+
+**Not for a public site as it is.** This setup uses a secret published in the repository and plain HTTP, and
+creates demo accounts whose password is public. A real deployment sets `TFG_PRODUCTION=true`, its own
+`TFG_SECRET` (32+ random characters) and `TFG_COOKIE_SECURE=true` behind HTTPS; the app refuses to start
+otherwise, and the demo households can't be added there.
 
 ## 2. Demo accounts
 
@@ -76,7 +82,7 @@ From `backend/`, with the setup of section 3:
 ../.venv/Scripts/python -m pytest
 ```
 
-About 185 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
+About 195 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
 people in Chrome) is described in [README.md](README.md#browser-scenario).
 
 ## Troubleshooting

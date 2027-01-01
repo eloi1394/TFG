@@ -138,6 +138,9 @@ class WeekSetupRead(BaseModel):
 
 class WeekConfirm(BaseModel):
     accept_overload: bool = False  # "Confirm anyway" for an overloaded plan (decision 4)
+    # R1: the revision of the plan the admin is looking at (PlanRead.revision); 409 PLAN_CHANGED if it's outdated.
+    # The app always sends it; without it, whatever plan is saved is confirmed.
+    revision: int | None = None
 
 
 class WeekStart(BaseModel):
@@ -216,6 +219,7 @@ class PlanRead(BaseModel):
     """UC1 / screens S6-S8. status: optimal | feasible ("may not be optimal") | infeasible | no_solution (time
     limit) | null (no plan generated yet, or the last one was discarded by an edit)."""
     week_id: int
+    revision: int  # R1: send it back when confirming
     status: str | None
     generated_at: datetime | None
     solve_ms: int | None

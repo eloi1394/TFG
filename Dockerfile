@@ -20,5 +20,7 @@ COPY backend/ ./
 COPY --from=frontend /app/frontend/dist /app/frontend/dist
 VOLUME /data
 EXPOSE 8000
-# On every start: bring the database up to date, add the demo households if they aren't there, run the server.
-CMD ["sh", "-c", "alembic upgrade head && python scripts/seed_demo.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# On every start: bring the database up to date, add the demo households only if TFG_DEMO=1 (docker-compose.yml
+# sets it for trying the app; their accounts are public, so never on a real site), run the server.
+ENV TFG_DEMO=0
+CMD ["sh", "-c", "alembic upgrade head && if [ \"$TFG_DEMO\" = 1 ]; then python scripts/seed_demo.py; fi && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

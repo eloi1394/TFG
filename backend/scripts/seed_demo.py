@@ -212,5 +212,9 @@ async def seed(reset=False, today=None):
 
 
 if __name__ == "__main__":
+    from app.config import PRODUCTION
+    if PRODUCTION:
+        sys.exit("Not adding the demo households: their accounts are public and this is a production site "
+                 "(TFG_PRODUCTION=true).")
     added = asyncio.run(seed(reset="--reset" in sys.argv))
     print(f"Demo households added: {', '.join(added)}" if added else "Demo households already there")

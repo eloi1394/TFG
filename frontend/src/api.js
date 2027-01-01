@@ -61,8 +61,9 @@ export const api = {
   taskTemplates: () => request('/task-templates'),
   plan: (weekId) => request(`/weeks/${weekId}/plan`),
   generatePlan: (weekId) => request(`/weeks/${weekId}/plan`, { method: 'POST' }),
-  confirmPlan: (weekId, acceptOverload = false) =>
-    postJson(`/weeks/${weekId}/confirm`, { accept_overload: acceptOverload }),
+  // revision: the plan on screen (R1), so an outdated one is never confirmed
+  confirmPlan: (weekId, acceptOverload = false, revision = null) =>
+    postJson(`/weeks/${weekId}/confirm`, { accept_overload: acceptOverload, revision }),
   tick: (weekId, assignmentId, done) => sendJson('PUT', `/weeks/${weekId}/assignments/${assignmentId}`, { done }),
   closeWeek: (weekId) => request(`/weeks/${weekId}/close`, { method: 'POST' }),
   results: (weekId) => request(`/weeks/${weekId}/results`),
@@ -91,6 +92,8 @@ const MESSAGES = {
   NOT_IN_THIS_WEEK: 'You joined after this week was confirmed, so you are part of the next one.',
   AVAILABILITY_MISSING: 'Everyone has to set their free time for this week before the plan is generated.',
   NO_TASKS: "Add the week's tasks before generating the plan.",
+  WEEK_CHANGED: 'Someone changed the tasks, the free time or the split while the plan was being made. Generate it again.',
+  PLAN_CHANGED: 'The plan changed since you opened it (it was generated again or the week was edited). Here is the current one: check it and confirm again.',
   NO_PLAN_TO_CONFIRM: 'There is no plan to confirm. Generate the plan first.',
   OVERLOAD_NOT_ACCEPTED: 'This is a busy week: the tasks go over someone\'s free time. Use "Confirm anyway" if the household accepts it.',
   NOT_YOUR_TASK: 'You can only tick your own tasks.',

@@ -108,10 +108,12 @@ async def read_plan(week_id: int, session: AsyncSession = Depends(get_async_sess
 @router.post("/{week_id}/confirm", response_model=WeekRead)
 async def confirm_plan(week_id: int, body: WeekConfirm | None = None,
                        session: AsyncSession = Depends(get_async_session), me: Membership = Depends(require_admin)):
-    """UC1 step 5 (S6 → S9). Admins only. 409 NO_PLAN_TO_CONFIRM / OVERLOAD_NOT_ACCEPTED / WEEK_NOT_DRAFT.
+    """UC1 step 5 (S6 → S9). Admins only. 409 NO_PLAN_TO_CONFIRM / OVERLOAD_NOT_ACCEPTED / WEEK_NOT_DRAFT /
+    PLAN_CHANGED (R1: the plan shown is outdated).
     After this the week's tasks, split, members and availability are frozen; only ticking changes it."""
     week = await service.get_household_week(session, me.household_id, week_id)
-    return await planning.confirm(session, week, body.accept_overload if body else False)
+    return await planning.confirm(session, week, body.accept_overload if body else False,
+                                  body.revision if body else None)
 
 
 @router.put("/{week_id}/assignments/{assignment_id}", response_model=TickRead)

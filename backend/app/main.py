@@ -4,11 +4,20 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.config import FRONTEND_DIST
+import logging
+
+from app.config import FRONTEND_DIST, PRODUCTION, SECRET, production_problems
 from app.errors import AppError
 from app.routers import households, task_templates, tasks, weeks
 from app.schemas import UserCreate, UserRead, UserUpdate
 from app.users import auth_backend, fastapi_users
+
+# CA3 feedback: never run a real deployment with a published secret or a cookie sent over plain HTTP.
+if PRODUCTION and production_problems():
+    raise RuntimeError("Not safe for production: " + "; ".join(production_problems()))
+if not PRODUCTION and production_problems(SECRET, True):
+    logging.getLogger("uvicorn.error").warning("Using a secret published in the repository: fine on this computer, "
+                                               "never for a site others can reach (see DEPLOY.md)")
 
 app = FastAPI(title="Equity tasks API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 

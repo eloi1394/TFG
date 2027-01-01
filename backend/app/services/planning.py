@@ -6,7 +6,7 @@ stored: CA2 section 2.3.5). The solver never sees the database, only plain data 
 """
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -16,7 +16,7 @@ from app.errors import RuleViolation
 from app.models import Assignment, SolverStatus, Week, WeekStatus
 from app.schemas import PlanAssignment, PlanMember, PlanProblem, PlanRead
 from app.services.week_data import WeekData, load_week_data
-from app.services.weeks import discard_plan, move_to, require_draft
+from app.services.weeks import clear_plan, move_to, require_draft
 from app.solver import AllocationSolver, PlanResult, Problem, SolveStatus, split_band, summarize
 from app.solver import Assignment as PlannedAssignment
 
@@ -31,6 +31,7 @@ async def generate(session: AsyncSession, week: Week) -> PlanRead:
     Blocked until every member has set their free time (decision 3) and the week has tasks."""
     require_draft(week)
     data = await load_week_data(session, week)
+    made_from = week.revision  # R1: the data the solver sees
     if data.availability_missing:
         raise RuleViolation("AVAILABILITY_MISSING")
     if not data.tasks:
@@ -38,7 +39,16 @@ async def generate(session: AsyncSession, week: Week) -> PlanRead:
 
     result = await run_in_threadpool(SOLVER.solve, data.plan_input)  # up to 10 s: don't block the server
 
-    await discard_plan(session, week)
+    # R1: save it only if nothing changed while the solver ran (free time, tasks, split, another plan, confirmed).
+    # Compare-and-set in one statement: the first write takes SQLite's write lock until the commit.
+    moved = await session.execute(update(Week).where(Week.id == week.id, Week.revision == made_from,
+                                                     Week.status == WeekStatus.draft)
+                                  .values(revision=made_from + 1))
+    if moved.rowcount == 0:
+        await session.rollback()
+        raise RuleViolation("WEEK_CHANGED")
+    week.revision = made_from + 1
+    await clear_plan(session, week)
     occurrences = data.plan_input.occurrences
     if result.has_plan:
         session.add_all(Assignment(task_id=occurrences[a.occurrence].task_id, user_id=a.member_id, weekday=a.day)
@@ -72,11 +82,19 @@ async def plan_view(session: AsyncSession, week: Week) -> PlanRead:
     return view(data, result, saved={(a.task_id, a.weekday): a for a in saved})
 
 
-async def confirm(session: AsyncSession, week: Week, accept_overload: bool) -> Week:
+async def confirm(session: AsyncSession, week: Week, accept_overload: bool, revision: int | None = None) -> Week:
     """UC1 step 5 / US18: the admin confirms the generated plan; the week moves to confirmed and its members,
     shares and plan are frozen (only ticking changes it from now on). 409 NO_PLAN_TO_CONFIRM if no plan is
-    saved; an overloaded plan needs accept_overload ("Confirm anyway", decision 4), else 409 OVERLOAD_NOT_ACCEPTED."""
+    saved; an overloaded plan needs accept_overload ("Confirm anyway", decision 4), else 409 OVERLOAD_NOT_ACCEPTED.
+    R1: `revision` is the plan the admin saw; 409 PLAN_CHANGED if the week moved on since (a new plan, an edit)."""
     require_draft(week)
+    # takes the write lock first, so no edit or new plan can slip in between this check and the commit
+    expected = week.revision if revision is None else revision
+    locked = await session.execute(update(Week).where(Week.id == week.id, Week.revision == expected,
+                                                      Week.status == WeekStatus.draft).values(revision=expected))
+    if locked.rowcount == 0:
+        await session.rollback()
+        raise RuleViolation("PLAN_CHANGED")
     if week.solver_status is None:
         raise RuleViolation("NO_PLAN_TO_CONFIRM")
     _, result = await saved_plan(session, await load_week_data(session, week))
@@ -137,6 +155,7 @@ def view(data: WeekData, result: PlanResult | None, saved: dict | None = None) -
     ) for p in (result.problems if result else ())]
     return PlanRead(
         week_id=week.id,
+        revision=week.revision,
         status=result.status.value if result else None,
         generated_at=week.plan_generated_at,
         solve_ms=result.solve_ms if result else None,

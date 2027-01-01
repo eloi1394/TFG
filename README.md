@@ -78,7 +78,7 @@ can be prepared, and confirmed, while the current one runs (`GET /weeks/current`
 
 ## Tests
 
-From `backend/`: `../.venv/Scripts/python -m pytest` (about 185 tests, under 2 minutes; the solver runs with 2
+From `backend/`: `../.venv/Scripts/python -m pytest` (about 195 tests, under 3 minutes; the solver runs with 2
 workers in tests, `TFG_SOLVER_WORKERS`).
 
 | File | What it checks |
@@ -87,6 +87,8 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 | `test_foundations.py`, `test_auth_household.py`, `test_household_settings.py`, `test_weeks_availability.py`, `test_tasks.py` | Each API area |
 | `test_planning.py`, `test_confirm.py`, `test_running.py` | Generate, confirm, tick, close, results |
 | `test_task_templates.py` | The recommended tasks: every catalogue entry is a valid task; the worked-example tasks keep their CA2 values; one added through the API |
+| `test_outdated_plans.py` | R1: simultaneous generate, edits and confirm never save or confirm an outdated plan |
+| `test_production_settings.py` | A production site needs its own secret and a secure cookie |
 | `test_household_page.py` | The household page: rename, a new join code, colours, leaving (the split, the week being prepared, a confirmed week) and deleting |
 | `test_history.py` | Past weeks (US26): the history list and the streaks, with real weeks and by hand |
 | `test_rules.py` | The rules of CA2 section 2.3.4: which test checks each one (and the tests no other file has) |
@@ -95,7 +97,7 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 
 ### Frontend tests
 
-From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 175 tests in seconds).
+From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 180 tests in seconds).
 
 | File | What it checks |
 |---|---|
