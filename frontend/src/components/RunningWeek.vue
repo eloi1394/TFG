@@ -5,7 +5,6 @@ import { useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
 import { DAYS_LONG, formatDate, hours, pct, todayIndex as todayIn } from '@/format'
 import { myTaskGroups, progressOf } from '@/dashboard'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import ProgressRing from '@/components/ui/ProgressRing.vue'
 import TaskCard from '@/components/ui/TaskCard.vue'
 import HouseholdWeek from '@/components/HouseholdWeek.vue'
@@ -77,11 +76,12 @@ async function toggle(assignment, done) {
       No tasks for you this week: you joined after the plan was confirmed.
     </v-alert>
 
-    <v-row v-if="me">
+    <!-- sketch 1: three small cards over the household week (audit: more at a glance) -->
+    <v-row v-if="me" dense>
       <!-- Today -->
-      <v-col cols="12" md="7">
+      <v-col cols="12" md="4">
         <v-card class="pa-5 h-100">
-          <h2 class="text-title-large font-weight-bold mb-3">
+          <h2 class="text-title-large font-weight-bold mb-2">
             {{ weekRunning ? `Today, ${DAYS_LONG[today]}` : today < 0 ? 'The week starts soon' : 'The week is over' }}
           </h2>
           <template v-if="weekRunning">
@@ -91,60 +91,43 @@ async function toggle(assignment, done) {
                 <span v-if="a.done" class="text-body-small text-success font-weight-medium">done by you</span>
               </template>
             </TaskCard>
-            <EmptyState v-if="!groups.today.length" title="Nothing for you today." icon="mdi-weather-sunny" />
+            <p v-if="!groups.today.length" class="text-body-medium text-secondary d-flex align-center ga-2">
+              <v-icon icon="mdi-weather-sunny" aria-hidden="true" /> Nothing for you today.
+            </p>
           </template>
           <p v-else-if="today < 0" class="text-body-medium text-secondary">
-            It starts on {{ formatDate(week.current.start_date) }}. Your tasks are below, under "This week".
+            Starts {{ formatDate(week.current.start_date, { weekday: 'short', day: 'numeric', month: 'short' }) }}.
           </p>
-          <p v-else class="text-body-medium text-secondary">
-            Tick what's left.
-          </p>
+          <p v-else class="text-body-medium text-secondary">Tick what's left.</p>
         </v-card>
       </v-col>
 
-      <!-- My progress -->
-      <v-col cols="12" md="5">
+      <!-- The rest of my week: what's late first, then what's coming -->
+      <v-col cols="12" md="4">
         <v-card class="pa-5 h-100">
-          <div class="d-flex align-center ga-5">
-            <ProgressRing :value="myProgress.pct"
-                          :label="`${myProgress.doneMin} of ${myProgress.plannedMin} minutes done`" />
-            <div>
-              <h2 class="text-title-large font-weight-bold mb-1">Your week</h2>
-              <p class="mb-1">{{ myProgress.done }} of {{ myProgress.total }} tasks done</p>
-              <p class="text-body-small text-secondary mb-1">
-                {{ hours(myProgress.doneMin) }} of {{ hours(myProgress.plannedMin) }} ·
-                share {{ pct(me.share_pct) }}
-              </p>
-            </div>
+          <div v-if="groups.pending.length" data-testid="pending" class="mb-3">
+            <h2 class="text-title-large font-weight-bold mb-2">
+              <v-icon icon="mdi-alert-outline" color="warning" aria-hidden="true" /> Not done yet
+            </h2>
+            <TaskCard v-for="a in groups.pending" :key="a.id" :name="a.task_name" :minutes="a.duration_min"
+                      :done="a.done" :disabled="busy === a.id" :note="DAYS_LONG[a.weekday]"
+                      @update:done="toggle(a, $event)" />
           </div>
-        </v-card>
-      </v-col>
-
-      <!-- Pending: earlier days, not ticked -->
-      <v-col v-if="groups.pending.length" cols="12">
-        <v-card class="pa-5" data-testid="pending">
-          <h2 class="text-title-large font-weight-bold mb-1">
-            <v-icon icon="mdi-alert-outline" color="warning" aria-hidden="true" /> Not done yet
-          </h2>
-          <TaskCard v-for="a in groups.pending" :key="a.id" :name="a.task_name" :minutes="a.duration_min"
-                    :done="a.done" :disabled="busy === a.id" :note="DAYS_LONG[a.weekday]"
-                    @update:done="toggle(a, $event)" />
-        </v-card>
-      </v-col>
-
-      <!-- The rest of my week -->
-      <v-col v-if="groups.later.length || groups.earlierDone.length" cols="12">
-        <v-card class="pa-5">
-          <h2 class="text-title-large font-weight-bold mb-3">{{ !weekRunning ? 'This week' : groups.later.length ? 'Later this week' : 'Earlier this week' }}</h2>
-          <TaskCard v-for="a in groups.later" :key="a.id" :name="a.task_name" :minutes="a.duration_min"
-                    :done="a.done" :disabled="busy === a.id" :note="DAYS_LONG[a.weekday]"
-                    @update:done="toggle(a, $event)">
-            <template #status>
-              <span v-if="a.done" class="text-body-small text-success font-weight-medium">done by you</span>
-            </template>
-          </TaskCard>
-          <v-expansion-panels v-if="groups.earlierDone.length" variant="accordion" class="mt-3">
-            <v-expansion-panel :title="`Done earlier this week (${groups.earlierDone.length})`">
+          <template v-if="groups.later.length">
+            <h2 class="text-title-large font-weight-bold mb-2">{{ weekRunning ? 'Later this week' : 'This week' }}</h2>
+            <TaskCard v-for="a in groups.later" :key="a.id" :name="a.task_name" :minutes="a.duration_min"
+                      :done="a.done" :disabled="busy === a.id" :note="DAYS_LONG[a.weekday]"
+                      @update:done="toggle(a, $event)">
+              <template #status>
+                <span v-if="a.done" class="text-body-small text-success font-weight-medium">done by you</span>
+              </template>
+            </TaskCard>
+          </template>
+          <p v-if="!groups.pending.length && !groups.later.length" class="text-body-medium text-secondary">
+            Nothing else for you this week.
+          </p>
+          <v-expansion-panels v-if="groups.earlierDone.length" variant="accordion" class="mt-2">
+            <v-expansion-panel :title="`Done earlier (${groups.earlierDone.length})`">
               <v-expansion-panel-text>
                 <TaskCard v-for="a in groups.earlierDone" :key="a.id" :name="a.task_name"
                           :minutes="a.duration_min" :done="a.done" :disabled="busy === a.id"
@@ -154,25 +137,46 @@ async function toggle(assignment, done) {
           </v-expansion-panels>
         </v-card>
       </v-col>
+
+      <!-- My progress, and last week -->
+      <v-col cols="12" md="4">
+        <v-card class="pa-5 h-100">
+          <div class="d-flex align-center ga-4">
+            <ProgressRing :value="myProgress.pct" :size="72" :thickness="8"
+                          :label="`${myProgress.doneMin} of ${myProgress.plannedMin} minutes done`" />
+            <div>
+              <h2 class="text-title-large font-weight-bold mb-1">Your week</h2>
+              <p class="mb-1">{{ myProgress.done }} of {{ myProgress.total }} tasks done</p>
+              <p class="text-body-small text-secondary">
+                {{ hours(myProgress.doneMin) }} of {{ hours(myProgress.plannedMin) }} · share {{ pct(me.share_pct) }}
+              </p>
+            </div>
+          </div>
+          <template v-if="week.lastClosed">
+            <v-divider class="my-3" />
+            <h3 class="text-title-small font-weight-bold">Last week</h3>
+            <p class="text-body-medium text-secondary mb-1">{{ lastWeekLine }}</p>
+            <div class="d-flex flex-wrap ga-1">
+              <v-btn :to="{ name: 'week-results', params: { weekId: week.lastClosed.id } }" size="small"
+                     variant="tonal" color="primary">See the results</v-btn>
+              <v-btn :to="{ name: 'results' }" size="small" variant="text" color="primary">All weeks</v-btn>
+            </div>
+          </template>
+        </v-card>
+      </v-col>
     </v-row>
 
-    <v-card class="pa-5 mt-4">
-      <HouseholdWeek :plan="plan" :my-id="myId" :start-date="week.current.start_date" :today="today" />
+    <!-- someone who joined after the confirmation has no "Your week" card: last week on its own -->
+    <v-card v-if="!me && week.lastClosed" class="pa-5 d-flex align-center flex-wrap ga-3">
+      <h2 class="text-title-medium font-weight-bold">Last week</h2>
+      <span class="text-body-medium text-secondary">{{ lastWeekLine }}</span>
+      <v-spacer />
+      <v-btn :to="{ name: 'week-results', params: { weekId: week.lastClosed.id } }" size="small" variant="tonal"
+             color="primary">See the results</v-btn>
     </v-card>
 
-    <v-card v-if="week.lastClosed" class="pa-5 mt-4 d-flex align-center flex-wrap ga-3">
-      <v-icon icon="mdi-chart-donut" color="primary" aria-hidden="true" />
-      <div>
-        <h2 class="text-title-medium font-weight-bold">Last week</h2>
-        <p class="text-body-medium text-secondary">
-          {{ lastWeekLine }}
-        </p>
-      </div>
-      <v-spacer />
-      <v-btn :to="{ name: 'week-results', params: { weekId: week.lastClosed.id } }" variant="tonal" color="primary">
-        See the results
-      </v-btn>
-      <v-btn :to="{ name: 'results' }" variant="text" color="primary">All weeks</v-btn>
+    <v-card class="pa-5 mt-2">
+      <HouseholdWeek :plan="plan" :my-id="myId" :start-date="week.current.start_date" :today="today" />
     </v-card>
   </template>
 
