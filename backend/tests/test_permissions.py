@@ -27,6 +27,7 @@ ENDPOINTS = [
     ("GET", "/api/weeks/history", None),
     ("GET", "/api/weeks/{week}", None),
     ("GET", "/api/weeks/{week}/setup", None),
+    ("GET", "/api/weeks/{week}/availability", None),
     ("GET", "/api/weeks/{week}/availability/me", None),
     ("PUT", "/api/weeks/{week}/availability/me", {"free_min": [60] * 7}),
     ("POST", "/api/weeks/{week}/plan", None),

@@ -62,6 +62,7 @@ export const api = {
   history: () => request('/weeks/history'),
   weekSetup: (id) => request(`/weeks/${id}/setup`),
   myAvailability: (id) => request(`/weeks/${id}/availability/me`),
+  everyoneAvailability: (weekId) => request(`/weeks/${weekId}/availability`),
   saveMyAvailability: (id, freeMin) => sendJson('PUT', `/weeks/${id}/availability/me`, { free_min: freeMin }),
 }
 

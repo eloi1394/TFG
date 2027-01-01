@@ -94,7 +94,7 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 
 ### Frontend tests
 
-From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 165 tests in seconds).
+From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 170 tests in seconds).
 
 | File | What it checks |
 |---|---|
@@ -102,6 +102,7 @@ From `frontend/`: `npm test` (Vitest with Vue Test Utils, about 165 tests in sec
 | `tests/components.spec.js` | The shared components of `src/components/ui/`: text, screen reader labels, events |
 | `tests/router.spec.js` | Every page, the redirects of the routes before U1, the menu entries, who may open what |
 | `tests/dashboard.spec.js` | The dashboard's groups (today, not done yet, later) before, during and after the week; ticking; the household week and its filter |
+| `tests/members.spec.js` | Members & free time: the week's table (my row editable, the others read-only, the missing ones marked), the share steppers |
 | `tests/plan.spec.js` | Plan page: overload and share texts, the planner's status, progress, the donut, the summary before generating |
 | `tests/tasks.spec.js` | Tasks page: the table and total, the recommended tasks, the starter on a first week only (admins) |
 | `tests/history.spec.js` | Results: the list of closed weeks, the streaks, the trend bars and their table for screen readers |

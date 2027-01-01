@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_async_session
 from app.deps import current_membership, require_admin
 from app.models import Membership
-from app.schemas import (AvailabilityRead, AvailabilityUpdate, PlanRead, TickRead, TickUpdate, WeekConfirm, WeekRead,
-                         WeekHistory, WeekResults, WeekSetupRead, WeekStart)
+from app.schemas import (AvailabilityRead, AvailabilityUpdate, MemberAvailability, PlanRead, TickRead, TickUpdate,
+                         WeekConfirm, WeekHistory, WeekRead, WeekResults, WeekSetupRead, WeekStart)
 from app.services import availability, history, planning, running, tasks
 from app.services import weeks as service
 
@@ -60,6 +60,14 @@ async def read_week_setup(week_id: int, session: AsyncSession = Depends(get_asyn
     """S2: who has set their free time, the split, the tasks, and whether the plan can be generated."""
     week = await service.get_household_week(session, me.household_id, week_id)
     return await service.week_setup(session, week)
+
+
+@router.get("/{week_id}/availability", response_model=list[MemberAvailability])
+async def read_everyone_availability(week_id: int, session: AsyncSession = Depends(get_async_session),
+                                     me: Membership = Depends(current_membership)):
+    """U5: everyone's saved free time of the week, for the Members & free time table. Any member reads it."""
+    week = await service.get_household_week(session, me.household_id, week_id)
+    return await availability.everyone_availability(session, week)
 
 
 @router.get("/{week_id}/availability/me", response_model=AvailabilityRead)
