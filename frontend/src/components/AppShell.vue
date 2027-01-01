@@ -57,7 +57,7 @@ async function logout() {
       <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="20" /></span>
       <div v-if="mdAndUp" class="min-w-0">
         <p class="text-body-small text-secondary">Equity tasks</p>
-        <p class="text-title-medium font-weight-bold brand-name text-truncate">{{ session.household.name }}</p>
+        <p class="text-title-medium font-weight-bold brand-name text-truncate">{{ session.household?.name }}</p>
       </div>
     </div>
 
@@ -95,7 +95,7 @@ async function logout() {
   <v-app-bar v-if="xs" color="surface" flat border="b" height="56">
     <div class="d-flex align-center ga-2 px-3 w-100 min-w-0">
       <span class="brand-mark" aria-hidden="true"><v-icon icon="mdi-scale-balance" size="18" /></span>
-      <span class="text-title-medium font-weight-bold brand-name text-truncate">{{ session.household.name }}</span>
+      <span class="text-title-medium font-weight-bold brand-name text-truncate">{{ session.household?.name }}</span>
       <v-spacer />
       <v-menu location="bottom end">
         <template #activator="{ props }">

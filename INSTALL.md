@@ -45,7 +45,7 @@ this one (for the history on Results) and its running week is this week.
 | **Impossible week**: worked example 3 | `cris@example.com` | admin | **Plan → Generate plan**: no plan is possible, because the weekly shop is pinned to Dani on Saturday, when Dani isn't available. The screen says why and links to the task to fix it (e.g. allow Sunday too), then generate again |
 | | `dani@example.com` | member | Change your free time for Saturday, then the admin generates again |
 
-Try also: **Household** (join code, roles), **Members & free time** (everyone's free time in one table, the split with its steppers) and
+Try also: **Household** (rename, join code, roles, your colour, leave or delete), **Members & free time** (everyone's free time in one table, the split with its steppers) and
 **Tasks** on the draft weeks (with the recommended tasks), and opening the app on a phone-sized window.
 
 ## 3. Without Docker
@@ -76,7 +76,7 @@ From `backend/`, with the setup of section 3:
 ../.venv/Scripts/python -m pytest
 ```
 
-About 175 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
+About 185 tests; each one uses its own empty temporary database. The browser scenario (a whole week with two
 people in Chrome) is described in [README.md](README.md#browser-scenario).
 
 ## Troubleshooting

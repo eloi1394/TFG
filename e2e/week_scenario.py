@@ -163,6 +163,7 @@ with sync_playwright() as p:
     # --- free time: Eloi away Monday to Wednesday, Gisela not on Saturday
     set_free_time(eloi, [0, 0, 0, 60, 60, 120, 120])
     set_free_time(gisela, [30, 30, 30, 30, 30, 0, 120], old_address=True)
+    expect(eloi).to_have_url(f"{BASE}/members")
     eloi.reload()                                                    # U5: everyone's week in one table
     expect(eloi.locator("tbody tr", has_text="Gisela")).to_contain_text("4 h 30 min")
     shot(eloi, "1c-free-time")
@@ -304,6 +305,30 @@ with sync_playwright() as p:
             step(f"every page at {label} width ({width} px): no serious accessibility issues, no sideways scrolling")
         else:
             print(f"FAILED: every page at {label} width ({width} px): see the problems at the end")
+
+    # --- U8: the household page. Gisela picks a colour and leaves; Eloi makes a new code and deletes it all
+    nav(gisela, "Household")
+    gisela.get_by_role("radio", name="teal").click()
+    expect(gisela.get_by_text("Colour saved.")).to_be_visible()
+    expect(gisela.get_by_role("radio", name="teal")).to_have_attribute("aria-checked", "true")
+    shot(gisela, "7-household")
+    gisela.get_by_role("button", name="Leave the household").click()
+    gisela.get_by_role("dialog").get_by_role("button", name="Leave").click()
+    expect(gisela).to_have_url(f"{BASE}/household/setup")
+    nav(eloi, "Household")
+    expect(eloi).to_have_url(f"{BASE}/household")
+    eloi.reload()                                                    # Gisela left meanwhile
+    expect(eloi.get_by_test_id("identity")).to_contain_text("1 member")
+    old_code = eloi.get_by_test_id("join-code").inner_text()
+    eloi.get_by_role("button", name="Make a new code").click()
+    eloi.get_by_role("dialog").get_by_role("button", name="Make a new code").click()
+    expect(eloi.get_by_test_id("join-code")).not_to_have_text(old_code)
+    eloi.get_by_role("button", name="Delete the household").click()
+    dialog = eloi.get_by_role("dialog")
+    dialog.get_by_label("Type Scenario home to confirm").fill("Scenario home")
+    dialog.get_by_role("button", name="Delete for everyone").click()
+    expect(eloi).to_have_url(f"{BASE}/household/setup")
+    step("Gisela chose a colour and left; Eloi made a new join code and deleted the household")
 
     browser.close()
 

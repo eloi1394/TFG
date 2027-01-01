@@ -41,6 +41,13 @@ export const api = {
   createHousehold: (name) => postJson('/households', { name }),
   joinHousehold: (code) => postJson('/households/join', { code }),
   setRole: (userId, role) => sendJson('PATCH', `/households/me/members/${userId}`, { role }),
+  // U8: the household page
+  renameHousehold: (name) => sendJson('PATCH', '/households/me', { name }),
+  newJoinCode: () => request('/households/me/join-code', { method: 'POST' }),
+  setMyColor: (colorIndex) => sendJson('PUT', '/households/me/color', { color_index: colorIndex }),
+  leaveHousehold: () => request('/households/me/leave', { method: 'POST' }),
+  deleteHousehold: (confirmName) => sendJson('DELETE', '/households/me', { confirm_name: confirmName }),
+  updateMe: (displayName) => sendJson('PATCH', '/users/me', { display_name: displayName }),
   setSplit: (tolerancePct, shares) =>
     sendJson('PUT', '/households/me/split', { tolerance_pct: tolerancePct, shares }),
   currentWeek: () => request('/weeks/current'),
@@ -76,6 +83,8 @@ const MESSAGES = {
   ADMIN_ONLY: 'Only an admin of the household can do this.',
   MEMBER_NOT_FOUND: 'That person is not a member of your household.',
   LAST_ADMIN: 'The household needs at least one admin. Make someone else admin first.',
+  ONLY_MEMBER: "You're the only member: delete the household instead of leaving it.",
+  NAME_DOES_NOT_MATCH: "That isn't the household's name. Type it exactly as it is shown.",
   SHARES_MUST_ADD_UP_TO_100: 'The shares must add up to 100 %.',
   SHARES_MUST_LIST_EVERY_MEMBER: 'Someone joined or left meanwhile. Reload the page and try again.',
   WEEK_ALREADY_OPEN: 'This week has already been started.',

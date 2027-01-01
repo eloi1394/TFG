@@ -21,6 +21,11 @@ ENDPOINTS = [
     ("POST", "/api/households/join", {"code": "NOPE1234"}),
     ("PATCH", "/api/households/me/members/{user}", {"role": "admin"}),
     ("PUT", "/api/households/me/split", SPLIT),
+    ("PATCH", "/api/households/me", {"name": "Renamed"}),
+    ("POST", "/api/households/me/join-code", None),
+    ("PUT", "/api/households/me/color", {"color_index": 3}),
+    ("POST", "/api/households/me/leave", None),
+    ("DELETE", "/api/households/me", {"confirm_name": "Nope"}),
     ("GET", "/api/weeks", None),
     ("POST", "/api/weeks", {"copy_last_week_tasks": False}),
     ("GET", "/api/weeks/current", None),
@@ -53,6 +58,7 @@ PUBLIC = {("POST", "/api/auth/cookie/login"), ("POST", "/api/auth/register")}
 NO_HOUSEHOLD_ALLOWED = {("GET", "/api/households/me"), ("POST", "/api/households"), ("POST", "/api/households/join"),
                         ("GET", "/api/users/me"), ("PATCH", "/api/users/me")}
 ADMIN_ONLY = {("PATCH", "/api/households/me/members/{user}"), ("PUT", "/api/households/me/split"),
+              ("PATCH", "/api/households/me"), ("POST", "/api/households/me/join-code"), ("DELETE", "/api/households/me"),
               ("POST", "/api/weeks"), ("POST", "/api/weeks/{week}/plan"), ("POST", "/api/weeks/{week}/confirm"),
               ("POST", "/api/weeks/{week}/close"), ("POST", "/api/weeks/{week}/tasks"),
               ("PUT", "/api/weeks/{week}/tasks/{task}"), ("DELETE", "/api/weeks/{week}/tasks/{task}")}

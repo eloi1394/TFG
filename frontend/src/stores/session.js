@@ -55,5 +55,30 @@ export const useSessionStore = defineStore('session', {
     async setSplit(tolerancePct, shares) {
       this.household = await api.setSplit(tolerancePct, shares)
     },
+    // U8: the household page
+    async rename(name) {
+      this.household = await api.renameHousehold(name)
+    },
+    async newJoinCode() {
+      this.household = await api.newJoinCode()
+    },
+    async setColor(colorIndex) {
+      this.household = await api.setMyColor(colorIndex)
+    },
+    async setDisplayName(name) {
+      this.user = await api.updateMe(name)
+      await this.refreshHousehold() // the members list shows the new name
+    },
+    // leaving or deleting: the account stays, without a household (the setup screen)
+    async leave() {
+      await api.leaveHousehold()
+      this.household = null
+      useWeekStore().$reset()
+    },
+    async deleteHousehold(confirmName) {
+      await api.deleteHousehold(confirmName)
+      this.household = null
+      useWeekStore().$reset()
+    },
   },
 })

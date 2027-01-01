@@ -95,7 +95,8 @@ class Household(CreatedAt, Base):
 
 class Membership(CreatedAt, Base):
     __tablename__ = "membership"
-    __table_args__ = (CheckConstraint("share_pct BETWEEN 0 AND 100", name="ck_membership_share"),)
+    __table_args__ = (CheckConstraint("share_pct BETWEEN 0 AND 100", name="ck_membership_share"),
+                      CheckConstraint("color_index BETWEEN 0 AND 5", name="ck_membership_color"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
@@ -103,6 +104,8 @@ class Membership(CreatedAt, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(GUID, ForeignKey("user.id"), unique=True)
     role: Mapped[Role] = mapped_column(enum_column(Role))
     share_pct: Mapped[int] = mapped_column(SmallInteger, default=0)
+    # U8: the colour the member chose (an index into the app's 6 member colours); None = by order of joining
+    color_index: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
     household: Mapped[Household] = relationship(back_populates="memberships")
     user: Mapped[User] = relationship(back_populates="membership")

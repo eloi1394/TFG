@@ -53,11 +53,27 @@ class SplitUpdate(BaseModel):
     shares: list[ShareIn] = Field(min_length=1)
 
 
+MEMBER_COLOR_COUNT = 6  # frontend theme.js MEMBER_COLORS
+
+
 class MemberRead(BaseModel):
     user_id: uuid.UUID
     display_name: str
     role: Role
     share_pct: int
+    color_index: int                 # the chosen colour, or by order of joining (U8)
+
+
+class HouseholdRename(BaseModel):
+    name: Name
+
+
+class ColorUpdate(BaseModel):
+    color_index: int = Field(ge=0, lt=MEMBER_COLOR_COUNT)
+
+
+class HouseholdDelete(BaseModel):
+    confirm_name: str = Field(max_length=60)  # the household's name, typed to confirm (U8)
 
 
 class MemberAvailability(BaseModel):
