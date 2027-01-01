@@ -129,6 +129,9 @@ class Week(CreatedAt, Base):
     plan_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     solver_status: Mapped[SolverStatus | None] = mapped_column(enum_column(SolverStatus))
     solve_ms: Mapped[int | None] = mapped_column(Integer)
+    # R1: goes up with every change that discards the plan and with every new plan, so a plan made from outdated
+    # data (or one the admin hasn't seen) can't be saved or confirmed
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

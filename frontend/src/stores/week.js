@@ -69,8 +69,8 @@ export const useWeekStore = defineStore('week', {
       await this.refresh()
     },
     // S6 → S9 (UC1 step 5): admins only; an overloaded plan needs acceptOverload ("Confirm anyway").
-    async confirm(weekId, acceptOverload = false) {
-      await api.confirmPlan(weekId, acceptOverload)
+    async confirm(weekId, acceptOverload = false, revision = null) {
+      await api.confirmPlan(weekId, acceptOverload, revision)
       await this.refresh()
     },
     // S12 (UC3 step 4): admins only.

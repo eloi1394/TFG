@@ -75,6 +75,7 @@ async function generate() {
     await week.refresh()
   } catch (e) {
     error.value = errorMessage(e)
+    if (e?.detail === 'WEEK_CHANGED') await week.refresh() // R1: show the week as it is now
   } finally {
     generating.value = false
     loading.value = false
@@ -107,10 +108,18 @@ async function confirm() {
   confirming.value = true
   confirmError.value = ''
   try {
-    await week.confirm(week.selected.id, plan.value.overloaded)
+    await week.confirm(week.selected.id, plan.value.overloaded, plan.value.revision)
     confirmDialog.value = false
     await load()
   } catch (e) {
+    if (e?.detail === 'PLAN_CHANGED') {
+      // R1: the plan on screen is outdated: show the current one, with the reason, instead of confirming
+      confirmDialog.value = false
+      await load()
+      await week.refresh()
+      error.value = errorMessage(e)
+      return
+    }
     confirmError.value = errorMessage(e)
   } finally {
     confirming.value = false

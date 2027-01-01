@@ -1,4 +1,5 @@
 # Try the app:            docker compose up --build        then open http://localhost:8000
+# Without the demo households (e.g. the testers' own household):  TFG_DEMO=0 docker compose up --build
 # Reset the demo data:    docker compose exec app python scripts/seed_demo.py --reset
 # Delete everything:      docker compose down -v
 services:
@@ -13,6 +14,7 @@ services:
       # fine for a local demo; any real deployment must set its own long random value (and HTTPS)
       TFG_SECRET: ${TFG_SECRET:-local-demo-secret-not-for-real-use-0123456789}
       TFG_COOKIE_SECURE: "false"
+      TFG_DEMO: ${TFG_DEMO:-1}   # the demo households with their public accounts; 0 for real use
 
 volumes:
   data:

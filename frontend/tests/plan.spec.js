@@ -112,3 +112,23 @@ describe('ShareDonut', () => {
     expect(w.text()).toContain('Gisela0 %')
   })
 })
+
+describe('outdated plans (R1)', () => {
+  it('confirms the plan on screen by its revision', async () => {
+    const { vi } = await import('vitest')
+    const { api } = await import('@/api')
+    const { useWeekStore } = await import('@/stores/week')
+    setActivePinia(createPinia())
+    const send = vi.spyOn(api, 'confirmPlan').mockResolvedValue({})
+    vi.spyOn(api, 'weeks').mockResolvedValue([])
+    await useWeekStore().confirm(7, true, 12).catch(() => {})
+    expect(send).toHaveBeenCalledWith(7, true, 12)
+    vi.restoreAllMocks()
+  })
+
+  it('explains why an outdated plan was not saved or confirmed', async () => {
+    const { ApiError, errorMessage } = await import('@/api')
+    expect(errorMessage(new ApiError(409, 'PLAN_CHANGED'))).toContain('check it and confirm again')
+    expect(errorMessage(new ApiError(409, 'WEEK_CHANGED'))).toContain('Generate it again')
+  })
+})

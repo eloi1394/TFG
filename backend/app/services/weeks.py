@@ -13,7 +13,7 @@ the split they were planned and done with.
 """
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -89,9 +89,21 @@ def move_to(week: Week, status: WeekStatus) -> None:
 
 async def discard_plan(session: AsyncSession, week: Week) -> None:
     """Decision 5: a generated plan only matches the tasks, availability and split it was made from, so any
-    change to them in a draft week deletes it; the admin generates again. The caller commits."""
+    change to them in a draft week deletes it; the admin generates again. The caller commits.
+    R1: also moves the week's revision on, in the database (not from this request's copy, which may be old), so a
+    plan being generated meanwhile isn't saved. 409 WEEK_NOT_DRAFT if the week was confirmed meanwhile."""
     if week.status != WeekStatus.draft:
         return
+    moved = await session.execute(update(Week).where(Week.id == week.id, Week.status == WeekStatus.draft)
+                                  .values(revision=Week.revision + 1))
+    if moved.rowcount == 0:
+        raise RuleViolation("WEEK_NOT_DRAFT")
+    await session.refresh(week, ["revision"])
+    await clear_plan(session, week)
+
+
+async def clear_plan(session: AsyncSession, week: Week) -> None:
+    """Delete the week's saved plan (its assignments and figures), without touching the revision."""
     task_ids = select(Task.id).where(Task.week_id == week.id)
     await session.execute(delete(Assignment).where(Assignment.task_id.in_(task_ids)))
     week.plan_generated_at = None
