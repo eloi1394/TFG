@@ -4,8 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { STATUS_LABELS, useWeekStore } from '@/stores/week'
 import { api, errorMessage } from '@/api'
-import { DAYS, formatDate } from '@/format'
+import { formatDate } from '@/format'
+import { OVERLOAD_FIXES, bandLines as bandLinesOf, overloadLines as overloadLinesOf, progressByMember, solveText } from '@/plan'
 import FairnessMeter from '@/components/FairnessMeter.vue'
+import GenerateSummary from '@/components/GenerateSummary.vue'
 import PlanGrid from '@/components/PlanGrid.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -16,12 +18,16 @@ import WeekPicker from '@/components/WeekPicker.vue'
 // S7 No plan (impossible week), S8 No plan (time limit), S9 Confirmed. Admins generate and confirm; members see
 // the plan read-only, also before it's confirmed (decision 2). Once confirmed it's S11 Household week, with each
 // member's progress; closing the week (S12) is in the week bar (U2).
+// U6 (sketches 5, 5.1, 6): before a plan exists, a summary of what it will be made from (tasks, free time, the
+// split as a donut) and Generate; the plan as the grid, then the metrics and, while the week runs, the progress.
+// An overloaded plan keeps its warnings on the page; "Confirm anyway" asks with the warnings and their fixes.
 const session = useSessionStore()
 const week = useWeekStore()
 const route = useRoute()
 const router = useRouter()
 
 const plan = ref(null)
+const tasks = ref([]) // for the summary before generating (sketch 5)
 const loading = ref(true)
 const generating = ref(false)
 const error = ref('')
@@ -50,6 +56,7 @@ onMounted(async () => {
 async function load() {
   try {
     plan.value = await api.plan(week.selected.id)
+    if (!plan.value.status && isDraft.value) tasks.value = await api.tasks(week.selected.id)
     error.value = ''
   } catch (e) {
     error.value = errorMessage(e)
@@ -80,34 +87,17 @@ const hasPlan = computed(() => ['optimal', 'feasible'].includes(plan.value?.stat
 const me = computed(() => session.user.id)
 const startDate = computed(() => (week.selected ? formatDate(week.selected.start_date) : ''))
 
-// --- overloaded banner ---
-function dayList(days) {
-  return days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days.at(-1)}` : days[0]
-}
-const overloadLines = computed(() => (plan.value?.members ?? []).filter((m) => m.overload_min > 0).map((m) => {
-  const entries = Object.entries(m.overload_by_day).filter(([, v]) => v > 0).map(([d, v]) => [Number(d), v])
-  entries.sort((a, b) => a[0] - b[0])
-  const same = entries.every(([, v]) => v === entries[0][1])
-  const days = same ? dayList(entries.map(([d]) => DAYS[d])) : dayList(entries.map(([d, v]) => `${DAYS[d]} (${v} min)`))
-  const amount = same ? `${entries[0][1]} min over on ${days}` : `over on ${days}`
-  return `${m.display_name}: ${amount}${entries.length > 1 ? `, ${m.overload_min} min in total` : ''}`
-}))
-const bandLines = computed(() => (plan.value?.members ?? []).filter((m) => m.band_deviation_min !== 0).map((m) =>
-  m.band_deviation_min > 0
-    ? `${m.display_name} has ${m.band_deviation_min} min more than the agreed share`
-    : `${m.display_name} has ${-m.band_deviation_min} min less than the agreed share`))
+// --- overloaded: the warnings (sketch 5.1) ---
+const overloadLines = computed(() => overloadLinesOf(plan.value?.members ?? []))
+const bandLines = computed(() => bandLinesOf(plan.value?.members ?? []))
 
 // --- S7 quick fixes ---
 const nameOf = (userId) => plan.value?.members.find((m) => m.user_id === userId)?.display_name ?? 'someone'
 const inWeek = computed(() => plan.value?.members.some((m) => m.user_id === me.value))
 
-// --- S11 household week: minutes done vs planned per member ---
-const progress = computed(() => (plan.value?.members ?? []).map((m) => {
-  const mine = plan.value.assignments.filter((a) => a.user_id === m.user_id)
-  const planned = mine.reduce((sum, a) => sum + a.duration_min, 0)
-  const done = mine.filter((a) => a.done).reduce((sum, a) => sum + a.duration_min, 0)
-  return { ...m, planned, done, value: planned ? (100 * done) / planned : 0 }
-}))
+// --- sketch 6: metrics and, while the week runs, minutes done vs planned per member ---
+const progress = computed(() => (plan.value ? progressByMember(plan.value) : []))
+const solved = computed(() => (plan.value ? solveText(plan.value) : ''))
 // --- confirm (S6 → S9), with the overload summary for "Confirm anyway" (decision 4) ---
 const confirmDialog = ref(false)
 const confirming = ref(false)
@@ -171,8 +161,12 @@ async function confirm() {
     </v-alert>
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4" role="alert">{{ error }}</v-alert>
 
+    <!-- sketch 5: no plan yet on a draft week: what it will be made from, and Generate -->
+    <GenerateSummary v-if="plan && !plan.status && isDraft && week.selectedSetup" :setup="week.selectedSetup"
+                     :tasks="tasks" :can-generate="canGenerate" @generate="generate" />
+
     <!-- no plan generated yet, or discarded by an edit -->
-    <v-card v-if="plan && !plan.status" class="pa-5">
+    <v-card v-else-if="plan && !plan.status" class="pa-5">
       <EmptyState title="No plan has been generated for this week yet." icon="mdi-calendar-question-outline">
         <template v-if="!canGenerate">An admin will generate it.</template>
         <template #actions>
@@ -247,40 +241,46 @@ async function confirm() {
         <template v-if="isDraft">
           <p class="mb-1">To make it fit:</p>
           <ul class="ml-5">
-            <li>add free time on the busy days</li>
-            <li>allow more days for some tasks</li>
-            <li>remove or shorten tasks</li>
-            <li>remove pins</li>
+            <li v-for="fix in OVERLOAD_FIXES" :key="fix">{{ fix }}</li>
           </ul>
         </template>
         </div>
       </v-alert>
 
-      <v-card v-if="isConfirmed" class="pa-5 mb-4">
-        <h2 class="text-title-large mb-3">Done so far</h2>
-        <div v-for="m in progress" :key="m.user_id" class="mb-3">
-          <div class="d-flex">
-            <span class="font-weight-medium">{{ m.display_name }}</span>
-            <v-spacer />
-            <span class="text-body-medium">{{ m.done }} of {{ m.planned }} min</span>
-          </div>
-          <v-progress-linear :model-value="m.value" color="primary" height="8" rounded
-                             :aria-label="`${m.display_name}: ${m.done} of ${m.planned} minutes done`" />
-        </div>
-        <p v-if="session.isAdmin" class="text-body-small text-secondary mt-3">
-          Close the week from the bar at the top when it ends; unticked tasks then count as missed.
-        </p>
-      </v-card>
-
-      <v-card class="pa-5 mb-4">
-        <h2 class="text-title-large mb-3">{{ isConfirmed ? 'Planned share' : 'Fair share' }}</h2>
-        <FairnessMeter :plan="plan" />
-      </v-card>
-
       <v-card class="pa-5 mb-4">
         <h2 class="text-title-large mb-3">Who does what</h2>
         <PlanGrid :plan="plan" />
       </v-card>
+
+      <v-row class="mb-1">
+        <v-col cols="12" :md="isConfirmed ? 6 : 12">
+          <v-card class="pa-5 h-100" data-testid="metrics">
+            <h2 class="text-title-large mb-1">{{ isConfirmed ? 'Planned share' : 'Fair share' }}</h2>
+            <p class="text-body-small text-secondary mb-3">
+              <v-icon :icon="plan.status === 'optimal' ? 'mdi-check-decagram-outline' : 'mdi-timer-sand'" size="small"
+                      aria-hidden="true" /> {{ solved }}
+            </p>
+            <FairnessMeter :plan="plan" />
+          </v-card>
+        </v-col>
+        <v-col v-if="isConfirmed" cols="12" md="6">
+          <v-card class="pa-5 h-100" data-testid="progress">
+            <h2 class="text-title-large mb-3">Done so far</h2>
+            <div v-for="m in progress" :key="m.user_id" class="mb-3">
+              <div class="d-flex">
+                <span class="font-weight-medium">{{ m.display_name }}</span>
+                <v-spacer />
+                <span class="text-body-medium">{{ m.done }} of {{ m.planned }} min</span>
+              </div>
+              <v-progress-linear :model-value="m.value" color="primary" height="8" rounded
+                                 :aria-label="`${m.display_name}: ${m.done} of ${m.planned} minutes done`" />
+            </div>
+            <p v-if="session.isAdmin" class="text-body-small text-secondary mt-3">
+              Close the week from the bar at the top when it ends; unticked tasks then count as missed.
+            </p>
+          </v-card>
+        </v-col>
+      </v-row>
 
       <v-card v-if="canGenerate" class="pa-5">
         <div class="d-flex flex-wrap ga-2">
@@ -300,12 +300,22 @@ async function confirm() {
 
   <ConfirmDialog v-if="plan" v-model="confirmDialog"
                  :title="plan.overloaded ? 'Confirm an overloaded plan?' : 'Confirm the plan?'"
-                 :confirm-label="plan.overloaded ? 'Confirm anyway' : 'Confirm'" :busy="confirming"
+                 :confirm-label="plan.overloaded ? 'Confirm anyway' : 'Confirm'"
+                 :cancel-label="plan.overloaded ? 'Back, to fix them' : 'Cancel'" :busy="confirming"
                  :error="confirmError" @confirm="confirm">
       <template v-if="plan.overloaded">
-        <p class="mb-1">The tasks don't fit everyone's free time:</p>
-        <ul class="ml-5 mb-2">
+        <h3 class="text-title-small font-weight-bold d-flex align-center ga-1 mb-1">
+          <v-icon icon="mdi-alert-outline" color="warning" size="small" aria-hidden="true" /> Warnings
+        </h3>
+        <ul class="ml-5 mb-3" data-testid="dialog-warnings">
           <li v-for="line in overloadLines" :key="line">{{ line }}</li>
+          <li v-for="line in bandLines" :key="line">{{ line }}</li>
+        </ul>
+        <h3 class="text-title-small font-weight-bold d-flex align-center ga-1 mb-1">
+          <v-icon icon="mdi-check-circle-outline" color="success" size="small" aria-hidden="true" /> Possible fixes
+        </h3>
+        <ul class="ml-5 mb-3">
+          <li v-for="fix in OVERLOAD_FIXES" :key="fix">{{ fix }}</li>
         </ul>
       </template>
       <p>

@@ -170,8 +170,15 @@ with sync_playwright() as p:
     expect(gisela.get_by_role("link", name="Generate plan")).to_have_count(0)   # only admins generate
     step("both set their free time; only the admin can generate")
 
+    # --- U6 sketch 5: the Plan page sums up the week before generating
+    nav(eloi, "Plan")
+    expect(eloi.get_by_test_id("summary-tasks")).to_contain_text("4 tasks · 7 h this week")
+    expect(eloi.get_by_test_id("summary-time")).to_contain_text("Gisela")
+    expect(eloi.get_by_role("img", name="Agreed split: Eloi 60 %, Gisela 40 %")).to_be_visible()
+    shot(eloi, "1b-before-generating")
+
     # --- impossible week (S7), then the quick fix
-    eloi.get_by_test_id("week-bar").get_by_role("link", name="Generate plan").click()
+    eloi.get_by_role("button", name="Generate plan").click()
     expect(eloi.get_by_text("No plan is possible this week")).to_be_visible(timeout=15_000)
     expect(eloi.get_by_text("Weekly shop (Sat, pinned to Gisela): Gisela is unavailable on Saturday")).to_be_visible()
     expect(eloi.get_by_role("button", name="Confirm plan")).to_have_count(0)
@@ -193,8 +200,13 @@ with sync_playwright() as p:
     nav(gisela, "Plan")                                             # members see it before it's confirmed
     expect(gisela.get_by_text("an admin of the household will confirm it")).to_be_visible()
     expect(gisela.get_by_role("button", name="Confirm anyway")).to_have_count(0)
+    expect(eloi.get_by_test_id("metrics")).to_contain_text("The fairest plan possible")   # U6 sketch 6
     eloi.get_by_role("button", name="Confirm anyway").click()
-    eloi.get_by_role("dialog").get_by_role("button", name="Confirm anyway").click()
+    confirm = eloi.get_by_role("dialog")                             # U6 sketch 5.1: warnings and fixes
+    expect(confirm.get_by_test_id("dialog-warnings")).to_contain_text("Gisela: 15 min over on Mon, Tue and Wed")
+    expect(confirm.get_by_text("Add free time on the busy days")).to_be_visible()
+    shot(eloi, "3b-confirm-anyway")
+    confirm.get_by_role("button", name="Confirm anyway").click()
     expect(eloi.get_by_text("Plan confirmed on")).to_be_visible()
     step("overloaded plan shown with who is over and when; confirmed anyway")
 
