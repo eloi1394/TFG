@@ -51,7 +51,7 @@ const cells = computed(() => {
             <v-icon v-if="a.done" icon="mdi-check" size="small" color="success" aria-label="done" />
             {{ a.task_name }} · {{ a.duration_min }} min
           </div>
-          <div v-if="!cells[m.user_id][d].tasks.length" class="text-body-small text-secondary">Nothing</div>
+          <div v-if="!cells[m.user_id][d].tasks.length" class="text-body-small text-secondary">No tasks</div>
           <div v-if="cells[m.user_id][d].over" class="text-body-small text-warning">
             <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" />
             {{ cells[m.user_id][d].over }} min over their free time

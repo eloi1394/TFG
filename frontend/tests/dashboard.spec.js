@@ -185,3 +185,11 @@ describe('HouseholdWeek', () => {
     expect(w.text()).not.toContain('Laundry')
   })
 })
+
+describe('formatting for the user (U10)', () => {
+  it('writes percentages with at most one decimal', async () => {
+    const { pct } = await import('@/format')
+    expect(pct(52.46)).toBe('52.5 %')
+    expect(pct(40)).toBe('40 %')
+  })
+})

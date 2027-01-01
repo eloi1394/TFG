@@ -8,6 +8,7 @@ import MemberAvatar from '@/components/ui/MemberAvatar.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import TrendBars from '@/components/TrendBars.vue'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // Results (U7, US26 "see past weeks' results, so that we can see trends"): light progress (weeks in a row,
 // weeks mostly done; no points), the trend of the last weeks, and every closed week, newest first, with its
@@ -38,7 +39,7 @@ function driftText(m) {
 
   <v-alert v-if="error" type="error" variant="tonal" role="alert">{{ error }}</v-alert>
 
-  <v-progress-linear v-else-if="!history" indeterminate aria-label="Loading the results" />
+  <LoadingBlock v-else-if="!history" label="Loading the results" type="heading, image, list-item-two-line, list-item-two-line" />
 
   <v-card v-else-if="!history.weeks.length" class="pa-5">
     <EmptyState title="No results yet." icon="mdi-chart-donut">
@@ -78,7 +79,7 @@ function driftText(m) {
               <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" /> split not held
             </span>
             <span v-if="w.overloaded" class="text-warning">
-              <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" /> overloaded
+              <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" /> busy week
             </span>
           </v-list-item-subtitle>
           <div class="d-flex flex-wrap ga-2 mt-2">

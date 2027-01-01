@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import RunningWeek from '@/components/RunningWeek.vue'
 import WeekSetup from '@/components/WeekSetup.vue'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // Dashboard (U3, sketch 1): the page everyone lands on. A greeting with the date and the household, then by the
 // state of the week in course (planning-flow-outline.md):
@@ -47,7 +48,7 @@ const confirmedOn = computed(() =>
     </template>
   </PageHeader>
 
-  <v-progress-linear v-if="!week.loaded" indeterminate aria-label="Loading the week" />
+  <LoadingBlock v-if="!week.loaded" label="Loading the week" type="heading, card, list-item-two-line" />
 
   <v-alert v-else-if="week.error" type="error" variant="tonal">{{ errorMessage(week.error) }}</v-alert>
 
@@ -73,5 +74,5 @@ const confirmedOn = computed(() =>
   <RunningWeek v-else-if="week.current.status === 'confirmed'" :key="week.current.id" />
 
   <!-- a draft week whose setup is still loading -->
-  <v-progress-linear v-else indeterminate aria-label="Loading the week" />
+  <LoadingBlock v-else label="Loading the week" type="heading, card, list-item-two-line" />
 </template>

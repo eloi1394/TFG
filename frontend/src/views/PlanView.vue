@@ -13,6 +13,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import WeekPicker from '@/components/WeekPicker.vue'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // The week's plan (planning-flow-outline.md): S5 Generating, S6 Plan review (feasible or overloaded),
 // S7 No plan (impossible week), S8 No plan (time limit), S9 Confirmed. Admins generate and confirm; members see
@@ -118,7 +119,7 @@ async function confirm() {
 </script>
 
 <template>
-  <v-progress-linear v-if="loading && !generating" indeterminate aria-label="Loading the plan" />
+  <LoadingBlock v-if="loading && !generating" label="Loading the plan" type="heading, table" />
 
   <template v-else-if="!week.selected">
     <PageHeader title="Plan" />
@@ -144,7 +145,7 @@ async function confirm() {
       <template #meta>
         <v-chip size="small" color="primary" variant="tonal">{{ STATUS_LABELS[week.selected.status] }}</v-chip>
         <v-chip v-if="hasPlan && plan.overloaded" size="small" color="warning" variant="tonal"
-                prepend-icon="mdi-alert-outline">Overloaded</v-chip>
+                prepend-icon="mdi-alert-outline">A busy week</v-chip>
       </template>
       <p v-if="!isConfirmed && hasPlan && !session.isAdmin">
         Not confirmed yet: an admin of the household will confirm it.
@@ -233,7 +234,7 @@ async function confirm() {
 
       <v-alert v-if="plan.overloaded" type="warning" variant="tonal" class="mb-4" role="status">
         <div class="text-high-emphasis">
-        <p class="font-weight-medium mb-1">This plan is overloaded: the tasks don't fit everyone's free time.</p>
+        <p class="font-weight-medium mb-1">A busy week: the tasks don't fit everyone's free time.</p>
         <ul class="ml-5 mb-2">
           <li v-for="line in overloadLines" :key="line">{{ line }}</li>
           <li v-for="line in bandLines" :key="line">{{ line }}</li>

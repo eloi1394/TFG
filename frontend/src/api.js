@@ -92,7 +92,7 @@ const MESSAGES = {
   AVAILABILITY_MISSING: 'Everyone has to set their free time for this week before the plan is generated.',
   NO_TASKS: "Add the week's tasks before generating the plan.",
   NO_PLAN_TO_CONFIRM: 'There is no plan to confirm. Generate the plan first.',
-  OVERLOAD_NOT_ACCEPTED: 'This plan is overloaded. Use "Confirm anyway" if the household accepts it.',
+  OVERLOAD_NOT_ACCEPTED: 'This is a busy week: the tasks go over someone\'s free time. Use "Confirm anyway" if the household accepts it.',
   NOT_YOUR_TASK: 'You can only tick your own tasks.',
   ASSIGNMENT_NOT_FOUND: 'That task is not part of this week. Reload the page.',
   TASK_NOT_FOUND: 'That task no longer exists. Reload the page.',

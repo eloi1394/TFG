@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import MemberAvatar from '@/components/ui/MemberAvatar.vue'
 import { DAYS, DAYS_LONG, dayDate, hours } from '@/format'
 import { asNumber, intRule } from '@/rules'
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 
 // Free time of the week (US6, decisions 1 and 3), redesigned in U5 (sketch 3): one table with a row per member
 // and a column per day. My row is editable while the week is a draft; the others are read-only, because each
@@ -90,10 +91,10 @@ async function save() {
     <h2 class="text-title-large mb-1">Free time this week</h2>
     <p class="text-body-medium text-secondary mb-4">
       The minutes each person can spend on household tasks each day (60 = 1 hour). 0 means not available: no
-      tasks that day. You fill in your own row; the plan can go over someone's time only if the week is overloaded.
+      tasks that day. You fill in your own row; the plan can go over someone's time only in a busy week, if the household accepts it.
     </p>
 
-    <v-progress-linear v-if="loading" indeterminate aria-label="Loading the free time" />
+    <LoadingBlock v-if="loading" label="Loading the free time" type="table-heading, table-row, table-row" />
 
     <EmptyState v-else-if="!week.selected" title="No week started yet." icon="mdi-calendar-blank-outline">
       You can enter your free time once an admin starts the week.
