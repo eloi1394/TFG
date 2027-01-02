@@ -157,7 +157,7 @@ describe('RunningWeek', () => {
     const w = mountRunningWeek([task(ME, 0, 'Bins', true), task(ME, 2, 'Cooking')], { lastClosed: { id: 3 } })
     await flushPromises()
     expect(w.find('[data-testid="pending"]').exists()).toBe(false)
-    expect(w.text()).toContain('Done earlier this week (1)')
+    expect(w.text()).toContain('Done earlier (1)')
     expect(w.text()).toContain('83 % done')
     expect(w.text()).toContain('3 weeks in a row')
     expect(w.text()).not.toContain('Later this week') // only the folded "done earlier" list
