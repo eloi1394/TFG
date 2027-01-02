@@ -147,7 +147,11 @@ with sync_playwright() as p:
     expect(bar.get_by_text("No week planned yet")).to_be_visible()
     expect(gisela.get_by_test_id("week-bar").get_by_text("An admin starts the week")).to_be_visible()
     bar.get_by_role("button", name="Start the week").click()               # the week bar (U2)
-    eloi.get_by_role("dialog").get_by_role("button", name="Start the week").click()
+    dialog = eloi.get_by_role("dialog")
+    if dialog.get_by_role("radio").count():                                 # mid-week: this week or the next (B1)
+        expect(dialog.get_by_role("radio", name=re.compile("^This week"))).to_be_checked()
+        dialog.get_by_role("radio", name=re.compile("^Next week")).check()   # the scenario's dates: next Monday
+    dialog.get_by_role("button", name="Start the week").click()
     expect(eloi).to_have_url(f"{BASE}/tasks")
     # U4: the first week offers a typical home; the scenario starts from scratch, with the worked example's tasks
     expect(eloi.get_by_role("button", name="Start with a typical home")).to_be_visible()
@@ -240,7 +244,7 @@ with sync_playwright() as p:
     # --- plan the next week while this one runs: the running week stays locked
     expect(gisela.get_by_role("button", name="Plan next week")).to_have_count(0)   # only admins start weeks
     eloi.get_by_test_id("week-bar").get_by_role("button", name="Plan next week").click()
-    expect(eloi.get_by_role("dialog").get_by_text("The week in course stays as it is.")).to_be_visible()
+    expect(eloi.get_by_role("dialog").get_by_text("This week keeps running.")).to_be_visible()
     eloi.get_by_role("dialog").get_by_role("button", name="Start the week").click()
     expect(eloi).to_have_url(f"{BASE}/tasks")
     picker = eloi.get_by_role("navigation", name="Choose the week")

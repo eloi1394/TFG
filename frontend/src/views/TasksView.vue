@@ -32,21 +32,22 @@ const error = ref('')
 
 onMounted(async () => {
   await week.load()
-  if (!week.selected) {
-    loading.value = false
-    return
-  }
-  await reload()
   templates.value = await api.taskTemplates().catch(() => [])
-  // S7 quick fix "Edit the task" opens its editor straight away
-  const toEdit = tasks.value.find((t) => t.id === Number(route.query.edit))
-  if (toEdit && canEdit.value) openEdit(toEdit)
-  // the week picker can switch to another open week
+  // the week picker can switch to another open week, and starting the first week from here selects it (audit B4:
+  // watched before the early return below, so the starter and the recommended tasks appear without a reload)
   watch(() => week.selected?.id, async (id) => {
     if (!id) return
     loading.value = true
     await reload()
   })
+  if (!week.selected) {
+    loading.value = false
+    return
+  }
+  await reload()
+  // S7 quick fix "Edit the task" opens its editor straight away
+  const toEdit = tasks.value.find((t) => t.id === Number(route.query.edit))
+  if (toEdit && canEdit.value) openEdit(toEdit)
 })
 
 async function reload() {

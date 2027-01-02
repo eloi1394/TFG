@@ -44,6 +44,11 @@ const myProgress = computed(() => progressOf(mine.value))
 const householdProgress = computed(() => progressOf(plan.value?.assignments ?? []))
 const lastWeek = computed(() => history.value?.weeks[0] ?? null)
 const inARow = computed(() => history.value?.streaks.weeks_in_a_row ?? 0)
+// audit B6: built as one string, so the space between the two parts can't be lost
+const lastWeekLine = computed(() => [
+  lastWeek.value?.completion_pct != null ? `${pct(lastWeek.value.completion_pct)} done` : 'The last closed week',
+  inARow.value > 1 ? `${inARow.value} weeks in a row` : null,
+].filter(Boolean).join(' · '))
 const weekRunning = computed(() => today.value >= 0 && today.value <= 6)
 
 async function toggle(assignment, done) {
@@ -167,9 +172,7 @@ async function toggle(assignment, done) {
       <div>
         <h2 class="text-title-medium font-weight-bold">Last week</h2>
         <p class="text-body-medium text-secondary">
-          <template v-if="lastWeek?.completion_pct != null">{{ pct(lastWeek.completion_pct) }} of the tasks done.</template>
-          <template v-else>The results of the last closed week.</template>
-          <template v-if="inARow > 1"> {{ inARow }} weeks in a row.</template>
+          {{ lastWeekLine }}
         </p>
       </div>
       <v-spacer />

@@ -25,9 +25,9 @@ describe('plan.js', () => {
     ])
   })
 
-  it('says who is outside the agreed share', () => {
+  it('says who is outside the agreed range', () => {
     expect(bandLines([member('Eloi', { band_deviation_min: 20 }), member('Gisela', { band_deviation_min: -20 }),
-      member('Ana')])).toEqual(['Eloi has 20 min more than the agreed share', 'Gisela has 20 min less than the agreed share'])
+      member('Ana')])).toEqual(['Eloi: 20 min above the agreed range', 'Gisela: 20 min below the agreed range'])
   })
 
   it('says how the planner did', () => {

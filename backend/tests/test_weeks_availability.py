@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.db import async_session_maker
 from app.models import Frequency, Household, Task, WeekMember, WeekStatus
 from app.services.weeks import coming_monday, start_week
+from app.errors import RuleViolation
 from conftest import household_with, set_status, signed_in
 
 FREE = [60, 60, 60, 60, 60, 120, 120]
@@ -115,6 +116,33 @@ async def test_the_next_week_starts_after_the_last_one():
         second = await start_week(session, household, today=friday)  # closed early: same coming Monday
         assert first.start_date == date(2026, 11, 30)
         assert second.start_date == first.start_date + timedelta(days=7)
+
+
+async def test_a_household_setting_up_mid_week_can_start_this_week():
+    """Audit B1: testers who set up on a Wednesday start the week under way, not the next one."""
+    (alex,), _ = await household_with("Alex")
+    household_id = (await alex.get("/api/households/me")).json()["id"]
+    async with async_session_maker() as session:
+        household = await session.get(Household, household_id)
+        await session.refresh(household, ["memberships"])
+        wednesday = date(2027, 1, 6)
+        week = await start_week(session, household, today=wednesday, this_week=True)
+        assert week.start_date == date(2027, 1, 4)
+        week.status = WeekStatus.closed
+        await session.commit()
+        with pytest.raises(RuleViolation) as refused:                  # that week exists now
+            await start_week(session, household, today=wednesday, this_week=True)
+        assert refused.value.code == "THIS_WEEK_TAKEN"
+        assert (await start_week(session, household, today=wednesday)).start_date == date(2027, 1, 11)
+
+
+async def test_this_week_through_the_api_is_refused_when_a_later_week_exists():
+    (alex,), _ = await household_with("Alex")
+    await alex.post("/api/weeks")                                      # a draft from the coming Monday
+    week = (await alex.get("/api/weeks")).json()[0]
+    await set_status(week["id"], WeekStatus.closed)
+    response = await alex.post("/api/weeks", json={"this_week": True})   # a later week exists: can't go before it
+    assert response.status_code == 409 and response.json()["detail"] == "THIS_WEEK_TAKEN"
 
 
 # --- a draft week follows the household; a confirmed one doesn't ---

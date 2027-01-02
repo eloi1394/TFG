@@ -17,7 +17,7 @@ if PRODUCTION and production_problems():
     raise RuntimeError("Not safe for production: " + "; ".join(production_problems()))
 if not PRODUCTION and production_problems(SECRET, True):
     logging.getLogger("uvicorn.error").warning("Using a secret published in the repository: fine on this computer, "
-                                               "never for a site others can reach (see DEPLOY.md)")
+                                               "never for a site others can reach (see INSTALL.md, section 1)")
 
 app = FastAPI(title="Equity tasks API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 

@@ -59,15 +59,17 @@ All under `/api`. Everything except login and sign-up needs the login cookie; an
 | Area | Endpoints | Who |
 |---|---|---|
 | Account | `POST /auth/register`, `POST /auth/cookie/login`, `POST /auth/cookie/logout`, `GET/PATCH /users/me` | anyone / self |
-| Household | `GET /households/me`, `POST /households`, `POST /households/join` | members |
-| | `PATCH /households/me/members/{user_id}` (role), `PUT /households/me/split` | admins |
-| Weeks | `GET /weeks`, `GET /weeks/current` (the week in course), `GET /weeks/{id}`, `GET /weeks/{id}/setup` | members |
-| | `POST /weeks` (start the next week, also while one runs) | admins |
-| Free time | `GET/PUT /weeks/{id}/availability/me` | each member, own only |
+| Household | `GET /households/me`, `POST /households`, `POST /households/join`, `PUT /households/me/color` (own colour), `POST /households/me/leave` | members |
+| | `PATCH /households/me` (rename), `DELETE /households/me` (with its name), `POST /households/me/join-code` (new code), `PATCH/DELETE /households/me/members/{user_id}` (role / remove), `PUT /households/me/split` | admins |
+| Recommended tasks | `GET /task-templates` | members |
+| Weeks | `GET /weeks`, `GET /weeks/current` (the week in course), `GET /weeks/{id}`, `GET /weeks/{id}/setup`, `GET /weeks/history` (past weeks and streaks) | members |
+| | `POST /weeks` (start the next week, also while one runs; `this_week` for the week under way) | admins |
+| Free time | `GET /weeks/{id}/availability` (everyone's) | members |
+| | `GET/PUT /weeks/{id}/availability/me` | each member, own only |
 | Tasks | `GET /weeks/{id}/tasks` | members |
 | | `POST /weeks/{id}/tasks`, `PUT/DELETE /weeks/{id}/tasks/{task_id}` | admins, draft week |
 | Plan | `GET /weeks/{id}/plan` | members |
-| | `POST /weeks/{id}/plan` (generate), `POST /weeks/{id}/confirm` | admins, draft week |
+| | `POST /weeks/{id}/plan` (generate), `POST /weeks/{id}/confirm` (with the plan's `revision`) | admins, draft week |
 | Running | `PUT /weeks/{id}/assignments/{assignment_id}` (tick) | the assigned member, confirmed week |
 | | `POST /weeks/{id}/close` | admins, confirmed week |
 | | `GET /weeks/{id}/results` | members |
@@ -78,7 +80,7 @@ can be prepared, and confirmed, while the current one runs (`GET /weeks/current`
 
 ## Tests
 
-From `backend/`: `../.venv/Scripts/python -m pytest` (about 195 tests, under 3 minutes; the solver runs with 2
+From `backend/`: `../.venv/Scripts/python -m pytest` (about 200 tests, under 3 minutes; the solver runs with 2
 workers in tests, `TFG_SOLVER_WORKERS`).
 
 | File | What it checks |
@@ -89,7 +91,7 @@ workers in tests, `TFG_SOLVER_WORKERS`).
 | `test_task_templates.py` | The recommended tasks: every catalogue entry is a valid task; the worked-example tasks keep their CA2 values; one added through the API |
 | `test_outdated_plans.py` | R1: simultaneous generate, edits and confirm never save or confirm an outdated plan |
 | `test_production_settings.py` | A production site needs its own secret and a secure cookie |
-| `test_household_page.py` | The household page: rename, a new join code, colours, leaving (the split, the week being prepared, a confirmed week) and deleting |
+| `test_household_page.py` | The household page: rename, a new join code, colours, leaving (the split, the week being prepared, a confirmed week), removing a member and deleting |
 | `test_history.py` | Past weeks (US26): the history list and the streaks, with real weeks and by hand |
 | `test_rules.py` | The rules of CA2 section 2.3.4: which test checks each one (and the tests no other file has) |
 | `test_seed_demo.py` | The demo data: runs twice without errors; each demo week gives its expected outcome |

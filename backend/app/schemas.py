@@ -23,12 +23,16 @@ class UserRead(schemas.BaseUser[uuid.UUID]):
     display_name: str
 
 
+DisplayName = Annotated[str, Field(min_length=1, max_length=50), AfterValidator(_strip_not_blank)]
+"""A person's name: 1-50 characters, without surrounding spaces, never only spaces (audit B10)."""
+
+
 class UserCreate(schemas.BaseUserCreate):
-    display_name: str = Field(min_length=1, max_length=50)
+    display_name: DisplayName
 
 
 class UserUpdate(schemas.BaseUserUpdate):
-    display_name: str | None = Field(default=None, min_length=1, max_length=50)
+    display_name: DisplayName | None = None
 
 
 class HouseholdCreate(BaseModel):
@@ -145,6 +149,9 @@ class WeekConfirm(BaseModel):
 
 class WeekStart(BaseModel):
     copy_last_week_tasks: bool = False  # US10: repeat last week's tasks (as they are, or to edit)
+    # audit B1: start the week that's already under way (its Monday is in the past), e.g. a household that sets up
+    # on a Wednesday. Only if no week of the household covers it.
+    this_week: bool = False
 
 
 class TaskWrite(BaseModel):

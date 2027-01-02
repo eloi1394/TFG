@@ -91,3 +91,26 @@ describe('HouseholdView', () => {
     expect(push).not.toHaveBeenCalled() // the page pushes after its dialog; the store only clears the state
   })
 })
+
+describe('removing a member (audit B12)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('lets an admin remove someone else, after asking', async () => {
+    const { w } = await mountPage()
+    const removeButtons = w.findAll('button').filter((b) => b.text() === 'Remove')
+    expect(removeButtons).toHaveLength(1) // Gisela, not me
+    const remove = vi.spyOn(api, 'removeMember').mockResolvedValue({ ...HOUSEHOLD(), members: [HOUSEHOLD().members[0]] })
+    vi.spyOn(api, 'weeks').mockResolvedValue([])
+    await removeButtons[0].trigger('click')
+    await flushPromises()
+    const confirm = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Remove' && b.closest('.v-overlay'))
+    confirm.click()
+    await flushPromises()
+    expect(remove).toHaveBeenCalledWith('u-gis')
+  })
+
+  it("doesn't show Remove to members", async () => {
+    const { w } = await mountPage('member')
+    expect(w.findAll('button').filter((b) => b.text() === 'Remove')).toHaveLength(0)
+  })
+})
