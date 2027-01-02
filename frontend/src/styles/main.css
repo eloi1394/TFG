@@ -89,3 +89,26 @@ h2 {
 .v-alert--variant-tonal.text-warning .v-alert__content {
   color: #4d3300;
 }
+
+/* Density (audit 01-01): desktop screens show more at a glance. Card headings and padding are smaller; phones
+   get a little less padding still. */
+.v-main h2.text-title-large {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.v-main .v-card.pa-5 {
+  padding: 16px !important;
+}
+.v-main .mt-4 + .v-card, .v-main .v-card.mt-4 {
+  margin-top: 12px !important;
+}
+.v-main .v-card.mb-4 {
+  margin-bottom: 12px !important;
+}
+@media (max-width: 599px) {
+  .v-main .v-card.pa-5 {
+    padding: 12px !important;
+  }
+}
+

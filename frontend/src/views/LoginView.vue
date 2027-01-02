@@ -42,11 +42,7 @@ async function submit(event) {
         <!-- desktop: what the app is about, next to the form -->
         <section class="welcome d-none d-md-flex flex-column justify-space-between pa-10" aria-label="About Equity tasks">
           <div>
-            <p class="welcome-title mb-4">Share the housework the way you agreed.</p>
-            <p class="welcome-text mb-8">
-              Everyone enters their free time, an admin lists the week's tasks, and the planner makes a fair week
-              for the whole household.
-            </p>
+            <p class="welcome-title mb-6">Share the housework the way you agreed.</p>
             <ul class="welcome-list">
               <li><v-icon icon="mdi-clock-outline" size="20" aria-hidden="true" /> Plans around each person's free time</li>
               <li><v-icon icon="mdi-scale-balance" size="20" aria-hidden="true" /> Keeps everyone close to the agreed split</li>

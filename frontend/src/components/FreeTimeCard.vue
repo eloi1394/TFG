@@ -88,11 +88,8 @@ async function save() {
 
 <template>
   <v-card id="free-time" class="pa-5">
-    <h2 class="text-title-large mb-1">Free time this week</h2>
-    <p class="text-body-medium text-secondary mb-4">
-      The minutes each person can spend on household tasks each day (60 = 1 hour). 0 means not available: no
-      tasks that day. You fill in your own row; the plan can go over someone's time only in a busy week, if the household accepts it.
-    </p>
+    <h2 class="text-title-large mb-1">Free time</h2>
+    <p class="text-body-medium text-secondary mb-3">Minutes per day for household tasks. 0 = not available.</p>
 
     <LoadingBlock v-if="loading" label="Loading the free time" type="table-heading, table-row, table-row" />
 
@@ -102,17 +99,14 @@ async function save() {
 
     <template v-else-if="minutes.length">
       <v-alert v-if="justSaved" type="success" variant="tonal" class="mb-4" role="status">
-        Free time saved for this week.
+        Saved.
       </v-alert>
       <v-alert v-else-if="!saved && prefilledFrom" type="info" variant="tonal" class="mb-4" role="status">
-        Your row is copied from the week of {{ prefilledLabel }}. Check it and save it for this week.
-      </v-alert>
-      <v-alert v-else-if="!saved && editable" type="info" variant="tonal" class="mb-4" role="status">
-        You haven't entered your free time for this week yet.
+        Copied from the week of {{ prefilledLabel }}: check it and save.
       </v-alert>
       <PlanDiscardWarning />
       <v-alert v-if="!editable" type="info" variant="tonal" class="mb-4">
-        The plan of this week is confirmed, so the free time can no longer change.
+        Confirmed: free time is locked.
       </v-alert>
 
       <v-form @submit.prevent="save">
@@ -171,7 +165,7 @@ async function save() {
                   <td class="text-end text-no-wrap">{{ hours(sum(m.free_min)) }}</td>
                 </template>
                 <td v-else colspan="8" class="text-warning">
-                  <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" /> Not entered yet
+                  <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" /> Not entered
                 </td>
               </tr>
             </tbody>
@@ -179,10 +173,10 @@ async function save() {
         </div>
 
         <div class="d-flex align-center flex-wrap ga-3 mt-4">
-          <span aria-live="polite">Your total: {{ hours(total) }} this week</span>
+          <span aria-live="polite">Your total: {{ hours(total) }}</span>
           <v-spacer />
           <v-btn v-if="editable" type="submit" color="primary" variant="flat" :disabled="!valid" :loading="busy">
-            Save for this week
+            Save
           </v-btn>
         </div>
       </v-form>
@@ -196,13 +190,13 @@ async function save() {
           <v-list-item-title>{{ m.display_name }}</v-list-item-title>
           <template #append>
             <span v-if="m.free_min">{{ hours(sum(m.free_min)) }}</span>
-            <span v-else class="text-warning">Not entered yet</span>
+            <span v-else class="text-warning">Not entered</span>
           </template>
         </v-list-item>
       </v-list>
 
       <p v-if="missing.length && editable" class="text-body-small text-secondary mt-3" data-testid="missing-free-time">
-        Still to enter theirs: {{ missing.join(', ') }}.
+        Not entered: {{ missing.join(', ') }}.
       </p>
     </template>
 

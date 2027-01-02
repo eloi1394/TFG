@@ -35,7 +35,7 @@ function driftText(m) {
 </script>
 
 <template>
-  <PageHeader title="Results">Every closed week, newest first. Open one to see who did what.</PageHeader>
+  <PageHeader title="Results" />
 
   <v-alert v-if="error" type="error" variant="tonal" role="alert">{{ error }}</v-alert>
 
@@ -50,12 +50,11 @@ function driftText(m) {
   <template v-else>
     <v-row class="mb-2">
       <v-col cols="12" sm="6">
-        <StatCard tone="primary" label="Weeks in a row" :value="weeksText(history.streaks.weeks_in_a_row)"
-                  hint="Closed one after another, with no week skipped" />
+        <StatCard tone="primary" label="Weeks in a row" :value="weeksText(history.streaks.weeks_in_a_row)" />
       </v-col>
       <v-col cols="12" sm="6">
         <StatCard label="Mostly done" :value="weeksText(history.streaks.weeks_mostly_done)"
-                  :hint="`The latest weeks in a row with ${history.streaks.mostly_done_pct} % or more of the tasks done`" />
+                  :hint="`≥ ${history.streaks.mostly_done_pct} % done, in a row`" />
       </v-col>
     </v-row>
 

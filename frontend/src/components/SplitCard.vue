@@ -81,50 +81,50 @@ async function saveSplit() {
 <template>
   <v-card class="pa-5">
     <h2 class="text-title-large mb-1">Agreed split</h2>
-    <p class="text-body-medium text-secondary mb-4">
-      The share of the week's task minutes each person agreed to do. The plan keeps everyone within their
-      share ± the tolerance whenever free time allows.
+    <p class="text-body-medium text-secondary mb-3">
+      Share of the task minutes per person. The plan stays within share ± tolerance when free time allows.
     </p>
 
     <!-- Admins: edit -->
     <v-form v-if="session.isAdmin" @submit.prevent="saveSplit">
       <PlanDiscardWarning for-preparing />
-      <v-row dense>
-        <v-col v-for="member in members" :key="member.user_id" cols="12" sm="6">
-          <div class="d-flex align-center ga-2">
-            <MemberAvatar :name="member.display_name" :color="colorOf(member.user_id)" :size="32" class="mb-5" />
-            <v-btn icon="mdi-minus" size="small" variant="tonal" class="mb-5"
-                   :aria-label="`${member.display_name}: ${STEP} points less`"
-                   :disabled="(asNumber(shares[member.user_id]) || 0) <= 0" @click="step(member.user_id, -STEP)" />
-            <v-text-field :model-value="shares[member.user_id]" type="number" min="0" max="100"
-                          :label="`${member.display_name}'s share`" suffix="%" :rules="[shareRule]"
-                          :hint="`Band: ${band(asNumber(shares[member.user_id]) || 0, asNumber(tolerance) || 0)}`"
-                          persistent-hint class="share-field"
-                          @update:model-value="(v) => typed(member.user_id, v)" />
-            <v-btn icon="mdi-plus" size="small" variant="tonal" class="mb-5"
-                   :aria-label="`${member.display_name}: ${STEP} points more`"
-                   :disabled="(asNumber(shares[member.user_id]) || 0) >= 100" @click="step(member.user_id, STEP)" />
-          </div>
-        </v-col>
-        <v-col cols="12" sm="6">
-          <v-text-field v-model.number="tolerance" type="number" min="0" max="50" label="Tolerance" prefix="±"
-                        suffix="%" :rules="[toleranceRule]" hint="How far from the share still counts as fair"
-                        persistent-hint />
-        </v-col>
-      </v-row>
-      <div class="d-flex align-center flex-wrap ga-3 mt-4">
+      <!-- one compact row per member: name, − share +, the range it gives (fits a narrow column) -->
+      <div v-for="member in members" :key="member.user_id" class="split-row">
+        <MemberAvatar :name="member.display_name" :color="colorOf(member.user_id)" :size="28" />
+        <span class="split-name text-truncate">{{ member.display_name }}</span>
+        <v-btn icon="mdi-minus" size="x-small" variant="tonal"
+               :aria-label="`${member.display_name}: ${STEP} points less`"
+               :disabled="(asNumber(shares[member.user_id]) || 0) <= 0" @click="step(member.user_id, -STEP)" />
+        <v-text-field :model-value="shares[member.user_id]" type="number" min="0" max="100"
+                      :aria-label="`${member.display_name}'s share`" suffix="%" :rules="[shareRule]"
+                      hide-details="auto" class="split-field"
+                      @update:model-value="(v) => typed(member.user_id, v)" />
+        <v-btn icon="mdi-plus" size="x-small" variant="tonal"
+               :aria-label="`${member.display_name}: ${STEP} points more`"
+               :disabled="(asNumber(shares[member.user_id]) || 0) >= 100" @click="step(member.user_id, STEP)" />
+        <span class="split-range text-body-small text-secondary">
+          {{ band(asNumber(shares[member.user_id]) || 0, asNumber(tolerance) || 0) }}
+        </span>
+      </div>
+      <div class="split-row mt-2">
+        <span class="split-tolerance-label">Tolerance</span>
+        <v-text-field v-model.number="tolerance" type="number" min="0" max="50" aria-label="Tolerance" prefix="±"
+                      suffix="%" :rules="[toleranceRule]" hide-details="auto" class="split-field split-tolerance" />
+        <span class="split-hint text-body-small text-secondary">How far from the share still counts as fair</span>
+      </div>
+      <div class="d-flex align-center flex-wrap ga-2 mt-3">
         <span aria-live="polite" :class="total === 100 ? 'text-success' : 'text-error'">
           <v-icon :icon="total === 100 ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline'" aria-hidden="true" />
-          {{ remainingText(left) }}<span v-if="left !== 0">: the shares must add up to 100 %</span>
+          {{ remainingText(left) }}
         </span>
         <v-spacer />
-        <v-btn variant="text" :disabled="!changed || splitBusy" @click="resetSplit">Undo changes</v-btn>
+        <v-btn variant="text" :disabled="!changed || splitBusy" @click="resetSplit">Undo</v-btn>
         <v-btn type="submit" color="primary" variant="flat" :disabled="!splitValid || !changed" :loading="splitBusy">
           Save split
         </v-btn>
       </div>
       <v-alert v-if="splitSaved && !changed" type="success" variant="tonal" class="mt-3" role="status">
-        Split saved. It applies to the week being prepared and the next ones; a confirmed week keeps its split.
+        Saved. Applies from the week being prepared.
       </v-alert>
       <v-alert v-if="splitError" type="error" variant="tonal" class="mt-3" role="alert">{{ splitError }}</v-alert>
     </v-form>
@@ -137,19 +137,39 @@ async function saveSplit() {
           <template #append>
             <span>{{ member.share_pct }} %</span>
             <span class="text-secondary ml-3 d-none d-sm-inline">
-              band {{ band(member.share_pct, household.tolerance_pct) }}
+              {{ band(member.share_pct, household.tolerance_pct) }}
             </span>
           </template>
         </v-list-item>
       </v-list>
-      <p class="text-body-medium mt-2">Tolerance ± {{ household.tolerance_pct }} %</p>
-      <p class="text-body-small text-secondary">Only an admin can change the split.</p>
+      <p class="text-body-small text-secondary mt-2">± {{ household.tolerance_pct }} % · set by an admin</p>
     </template>
   </v-card>
 </template>
 
 <style scoped>
-.share-field {
-  min-width: 110px;
+/* one compact row per member (audit follow-up): fits the narrow column beside the free time */
+.split-row {
+  display: grid;
+  grid-template-columns: 28px minmax(3rem, 1fr) auto 84px auto 4.5rem;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.split-field :deep(input) {
+  text-align: right;
+}
+.split-range {
+  text-align: right;
+  white-space: nowrap;
+}
+.split-tolerance-label {
+  grid-column: 1 / 3;
+}
+.split-tolerance {
+  grid-column: 3 / 6;
+}
+.split-hint {
+  grid-column: 1 / -1;
 }
 </style>

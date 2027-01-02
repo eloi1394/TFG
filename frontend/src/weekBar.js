@@ -18,7 +18,7 @@ export function weekBarState({ week, setup, plan, lastClosed, lastResults, isAdm
   // no open week: just closed, or nothing yet
   if (!week) {
     const start = isAdmin
-      ? [{ id: 'start', label: lastClosed ? 'Start the next week' : 'Start the week', primary: true }]
+      ? [{ id: 'start', label: lastClosed ? 'Start next week' : 'Start the week', primary: true }]
       : []
     if (lastClosed) {
       const pct = lastResults?.completion_pct
@@ -48,7 +48,7 @@ export function weekBarState({ week, setup, plan, lastClosed, lastResults, isAdm
   if (week.status === 'draft') return withWeek(draftState({ week, setup, plan, isAdmin, myId }))
 
   // a later week confirmed early: nothing to do until it starts
-  const next = canStartNext ? [{ id: 'start', label: 'Plan next week', primary: false }] : []
+  const next = canStartNext ? [{ id: 'start', label: 'Start next week', primary: false }] : []
   if (!isCurrent) {
     return { state: 'upcoming', text: 'Plan confirmed', tone: 'success', actions: next, note: '' }
   }
@@ -81,7 +81,7 @@ function draftState({ setup, plan, isAdmin, myId }) {
   if (setup?.ready_to_generate) {
     return {
       state: 'ready',
-      text: 'Being prepared · ready to generate the plan',
+      text: 'Being prepared · ready to generate',
       tone: 'neutral',
       actions: isAdmin
         ? [{ id: 'generate', label: 'Generate plan', to: { name: 'plan', query: { generate: 1 } }, primary: true }]

@@ -144,14 +144,14 @@ function follow(action) {
                  :error="closeError" @confirm="closeWeek">
     <p v-if="beforeSunday" class="mb-2">
       <v-icon icon="mdi-alert-outline" size="small" aria-hidden="true" />
-      The week runs until {{ sunday }}: closing it now ends it early.
+      It runs until {{ sunday }}: closing it now ends it early.
     </p>
     <p v-if="unticked" class="mb-2">
       {{ unticked }} {{ unticked === 1 ? 'task is' : 'tasks are' }} still unticked; {{ unticked === 1 ? 'it' : 'they' }}
       will count as missed.
     </p>
     <p v-else class="mb-2">Every task is ticked.</p>
-    <p>After closing, nobody can tick tasks in this week any more.</p>
+    <p>Ticking ends.</p>
   </ConfirmDialog>
 </template>
 

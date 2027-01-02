@@ -13,13 +13,12 @@ onMounted(() => session.refreshHousehold()) // someone may have joined since the
 </script>
 
 <template>
-  <PageHeader title="Members & free time">
-    Everyone's free time this week, and how the household agreed to share the work.
-  </PageHeader>
+  <PageHeader title="Members & free time" />
   <WeekPicker />
 
-  <div class="d-flex flex-column ga-6">
-    <FreeTimeCard />
-    <SplitCard />
-  </div>
+  <!-- sketch 3: side by side on wide screens (1920 px), one under the other below that -->
+  <v-row dense>
+    <v-col cols="12" xl="8"><FreeTimeCard /></v-col>
+    <v-col cols="12" xl="4"><SplitCard /></v-col>
+  </v-row>
 </template>

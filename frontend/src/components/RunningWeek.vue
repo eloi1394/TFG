@@ -41,7 +41,6 @@ const today = computed(() => todayIn(week.current.start_date))
 const groups = computed(() => myTaskGroups(plan.value?.assignments ?? [], myId.value, today.value))
 const mine = computed(() => (plan.value?.assignments ?? []).filter((a) => a.user_id === myId.value))
 const myProgress = computed(() => progressOf(mine.value))
-const householdProgress = computed(() => progressOf(plan.value?.assignments ?? []))
 const lastWeek = computed(() => history.value?.weeks[0] ?? null)
 const inARow = computed(() => history.value?.streaks.weeks_in_a_row ?? 0)
 // audit B6: built as one string, so the space between the two parts can't be lost
@@ -75,7 +74,7 @@ async function toggle(assignment, done) {
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4" role="alert">{{ error }}</v-alert>
 
     <v-alert v-if="!me" type="info" variant="tonal" class="mb-4">
-      You joined after this week's plan was confirmed, so you have no tasks this week. You're part of the next one.
+      No tasks for you this week: you joined after the plan was confirmed.
     </v-alert>
 
     <v-row v-if="me">
@@ -98,7 +97,7 @@ async function toggle(assignment, done) {
             It starts on {{ formatDate(week.current.start_date) }}. Your tasks are below, under "This week".
           </p>
           <p v-else class="text-body-medium text-secondary">
-            Tick anything still left below; an admin closes the week from the bar above.
+            Tick what's left.
           </p>
         </v-card>
       </v-col>
@@ -114,10 +113,7 @@ async function toggle(assignment, done) {
               <p class="mb-1">{{ myProgress.done }} of {{ myProgress.total }} tasks done</p>
               <p class="text-body-small text-secondary mb-1">
                 {{ hours(myProgress.doneMin) }} of {{ hours(myProgress.plannedMin) }} ·
-                your agreed share {{ pct(me.share_pct) }}
-              </p>
-              <p class="text-body-small text-secondary">
-                The household: {{ householdProgress.done }} of {{ householdProgress.total }} tasks done
+                share {{ pct(me.share_pct) }}
               </p>
             </div>
           </div>
@@ -130,9 +126,6 @@ async function toggle(assignment, done) {
           <h2 class="text-title-large font-weight-bold mb-1">
             <v-icon icon="mdi-alert-outline" color="warning" aria-hidden="true" /> Not done yet
           </h2>
-          <p class="text-body-medium text-secondary mb-3">
-            From earlier this week. You can still tick them until the week is closed.
-          </p>
           <TaskCard v-for="a in groups.pending" :key="a.id" :name="a.task_name" :minutes="a.duration_min"
                     :done="a.done" :disabled="busy === a.id" :note="DAYS_LONG[a.weekday]"
                     @update:done="toggle(a, $event)" />

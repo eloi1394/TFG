@@ -13,15 +13,16 @@ export default createVuetify({
     themes: { light: { dark: false, colors: COLORS } },
   },
   defaults: {
-    VCard: { rounded: 'xl', elevation: 0 },
+    // audit (01-01): denser for desktop screens: smaller radius, compact fields, alerts and tables
+    VCard: { rounded: 'lg', elevation: 0 },
     VBtn: { rounded: 'pill', class: 'text-none font-weight-semibold' },
     VChip: { rounded: 'pill' },
-    VAlert: { rounded: 'xl', variant: 'tonal' },
-    VTextField: { variant: 'outlined', rounded: 'lg', color: 'primary' },
-    VSelect: { variant: 'outlined', rounded: 'lg', color: 'primary' },
+    VAlert: { rounded: 'lg', variant: 'tonal', density: 'compact' },
+    VTextField: { variant: 'outlined', rounded: 'lg', color: 'primary', density: 'compact' },
+    VSelect: { variant: 'outlined', rounded: 'lg', color: 'primary', density: 'compact' },
     VProgressLinear: { rounded: true },
     VList: { bgColor: 'transparent' },
-    VTable: { class: 'bg-transparent' },
+    VTable: { class: 'bg-transparent', density: 'compact' },
     VTabs: { color: 'primary' },
   },
 })

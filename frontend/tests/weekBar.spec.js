@@ -44,7 +44,7 @@ describe('just closed', () => {
     expect(bar.text).toBe('Last week: 83 % done')
     expect(ids(bar)).toEqual(['results', 'start'])
     expect(bar.actions[0].to).toEqual({ name: 'week-results', params: { weekId: 2 } })
-    expect(bar.actions[1].label).toBe('Start the next week')
+    expect(bar.actions[1].label).toBe('Start next week')
   })
 
   it('member: only the results', () => {
@@ -155,7 +155,7 @@ describe('more than one open week', () => {
   it('offers an admin to plan the next week from the running one', () => {
     const bar = weekBarState({ ...base, week: confirmed, plan, isAdmin: true, canStartNext: true })
     expect(bar.actions.map((a) => a.id)).toEqual(['close', 'start'])
-    expect(bar.actions[1].label).toBe('Plan next week')
+    expect(bar.actions[1].label).toBe('Start next week')
     expect(weekBarState({ ...base, week: confirmed, plan, isAdmin: true }).actions.map((a) => a.id)).toEqual(['close'])
   })
 
@@ -283,7 +283,7 @@ describe('WeekBar on the page', () => {
   it('lets an admin plan the next week while this one runs', async () => {
     const { wrapper, store } = setUp({ isAdmin: true, week: confirmed, plan: { overloaded: false, done: 6, total: 10 } })
     const start = vi.spyOn(store, 'start').mockResolvedValue()
-    buttonByText('Plan next week').click()
+    buttonByText('Start next week').click()
     await flushPromises()
     expect(document.body.textContent).toContain('This week keeps running.')
     expect(document.body.textContent).not.toContain('This week, from Monday') // a week runs: only the next one
@@ -302,7 +302,7 @@ describe('WeekBar on the page', () => {
     expect(wrapper.text()).toContain('6 of 10 tasks done')
     expect(wrapper.find('[data-testid="week-bar-later"]').text()).toContain('Mon 21 Dec')
     expect(wrapper.text()).toContain('Being prepared · no tasks yet')
-    expect(wrapper.text()).not.toContain('Plan next week') // one is already being prepared
+    expect(wrapper.text()).not.toContain('Start next week') // one is already being prepared
     ;[...document.body.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Add tasks').click()
     await flushPromises()
     expect(store.selectedId).toBe(9) // the Tasks page opens on the next week

@@ -46,7 +46,7 @@ this one (for the history on Results) and its running week is this week.
 |---|---|---|---|
 | **Normal week**: 3 people, 40 / 35 / 25 % | `ana@example.com` | admin | **Dashboard**: today's tasks, what's not done yet from earlier days, your progress and the household week (everyone's tasks, "Only me"); tick and untick yours. **Close week** from the bar at the top, then the results. **Results**: every closed week with its completion and whether the split held; open one for the drift from the agreed split and the missed tasks |
 | | `ben@example.com`, `carla@example.com` | members | Tick your own tasks on the dashboard (not other people's). Members can't close the week or change tasks |
-| **Overloaded week**: worked example 2 | `alex@example.com` | admin | **Plan → Generate plan**: Alex is away Monday to Wednesday, so Bo gets more than their free time on those days. The plan shows who is over and when, and **Confirm anyway** |
+| **Busy week**: worked example 2 | `alex@example.com` | admin | **Plan → Generate plan**: Alex is away Monday to Wednesday, so Bo gets more than their free time on those days. The plan shows who is over and when, and **Confirm anyway** |
 | | `bo@example.com` | member | See the plan before it's confirmed; set your free time |
 | **Impossible week**: worked example 3 | `cris@example.com` | admin | **Plan → Generate plan**: no plan is possible, because the weekly shop is pinned to Dani on Saturday, when Dani isn't available. The screen says why and links to the task to fix it (e.g. allow Sunday too), then generate again |
 | | `dani@example.com` | member | Change your free time for Saturday, then the admin generates again |
