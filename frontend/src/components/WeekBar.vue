@@ -131,7 +131,7 @@ function follow(action) {
       <v-radio value="next" :label="`Next week, from Monday ${startDate}`" />
     </v-radio-group>
     <p v-if="thisMonday && which === 'this'" class="text-body-small text-secondary mb-2">
-      Days already past are part of it: enter 0 free time for them.
+      Nothing is planned on the days already past.
     </p>
     <p class="mb-2">
       It uses the current split.<template v-if="week.current"> This week keeps running.</template>
@@ -179,5 +179,12 @@ function follow(action) {
 }
 .week-bar-later > * + * {
   border-top: 1px solid #e6e3f4;
+}
+/* polish A4: on a phone the bar scrolls away with the page (the bottom menu is already fixed) */
+@media (max-width: 599px) {
+  .week-bar {
+    position: static;
+    margin: -4px 0 12px;
+  }
 }
 </style>

@@ -132,3 +132,28 @@ describe('outdated plans (R1)', () => {
     expect(errorMessage(new ApiError(409, 'WEEK_CHANGED'))).toContain('Generate it again')
   })
 })
+
+describe('PlanGrid (audit: members as rows, days as columns)', () => {
+  it('puts each member on a row and marks a day over their free time in words', async () => {
+    const PlanGrid = (await import('@/components/PlanGrid.vue')).default
+    const plan = {
+      members: [
+        { user_id: 'e', display_name: 'Eloi', free_min: [60, 60, 60, 60, 60, 60, 60], overload_by_day: {} },
+        { user_id: 'g', display_name: 'Gisela', free_min: [30, 30, 30, 30, 30, 30, 30], overload_by_day: { 0: 15 } },
+      ],
+      assignments: [
+        { task_id: 1, user_id: 'g', weekday: 0, task_name: 'Cooking', duration_min: 45, done: false },
+        { task_id: 2, user_id: 'e', weekday: 1, task_name: 'Dishes', duration_min: 15, done: true },
+      ],
+    }
+    setActivePinia(createPinia())
+    const w = mount(PlanGrid, { props: { plan } })
+    const rows = w.findAll('tbody tr')
+    expect(rows.map((r) => r.find('th').text())).toEqual(['EEloi', 'GGisela']) // initials avatar + name
+    expect(w.findAll('thead th').map((t) => t.text()).slice(1)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    const giselaMonday = rows[1].findAll('td')[0]
+    expect(giselaMonday.text()).toContain('Cooking')
+    expect(giselaMonday.text()).toContain('45 / 30 min (15 over)')
+    expect(rows[0].findAll('td')[1].find('[aria-label="done"]').exists()).toBe(true)
+  })
+})

@@ -59,10 +59,12 @@ onMounted(async () => {
 })
 
 const editable = computed(() => week.selected?.status === 'draft')
+// polish A4: a week started while under way plans nothing before its first day, so those days ask for nothing
+const past = (day) => day < (week.selected?.first_day ?? 0)
 const dates = computed(() => (week.selected ? DAYS_LONG.map((_, i) => dayDate(week.selected.start_date, i)) : []))
 const rule = intRule(0, 1440, 'From 0 to 1440 minutes')
-const valid = computed(() => minutes.value.length === 7 && minutes.value.every((v) => rule(v) === true))
-const total = computed(() => minutes.value.reduce((sum, v) => sum + (asNumber(v) || 0), 0))
+const valid = computed(() => minutes.value.length === 7 && minutes.value.every((v, d) => past(d) || rule(v) === true))
+const total = computed(() => minutes.value.reduce((sum, v, d) => sum + (past(d) ? 0 : asNumber(v) || 0), 0))
 const sum = (list) => list.reduce((a, b) => a + b, 0)
 const missing = computed(() => others.value.filter((m) => !m.free_min).map((m) => m.display_name))
 const prefilledLabel = computed(() =>
@@ -73,7 +75,7 @@ async function save() {
   error.value = ''
   justSaved.value = false
   try {
-    await api.saveMyAvailability(week.selected.id, minutes.value.map(Number))
+    await api.saveMyAvailability(week.selected.id, minutes.value.map((v, d) => (past(d) ? 0 : Number(v))))
     saved.value = true
     prefilledFrom.value = null
     justSaved.value = true
@@ -118,9 +120,12 @@ async function save() {
               <div class="text-body-small text-secondary">{{ dates[day] }}</div>
             </v-col>
             <v-col cols="7">
-              <v-text-field v-model.number="minutes[day]" type="number" min="0" max="1440" step="15"
-                            :label="`${name}, minutes`" suffix="min" density="compact" :rules="[rule]"
-                            :disabled="!editable" hide-details="auto" />
+              <!-- polish A4: the day is already on the left; the box only says "min" (its aria-label keeps the day) -->
+              <span v-if="past(day)" class="text-secondary">Past</span>
+              <v-text-field v-else-if="editable" v-model.number="minutes[day]" type="number" min="0" max="1440" step="15"
+                            :aria-label="`${name}, minutes`" suffix="min" density="compact" :rules="[rule]"
+                            hide-details="auto" />
+              <span v-else class="font-weight-medium">{{ minutes[day] === 0 ? '–' : `${minutes[day]} min` }}</span>
             </v-col>
           </v-row>
         </template>
@@ -145,11 +150,18 @@ async function save() {
                     You
                   </span>
                 </th>
-                <td v-for="(name, day) in DAYS_LONG" :key="name" class="px-1">
-                  <v-text-field v-model.number="minutes[day]" type="number" min="0" max="1440" step="15"
-                                :label="`${name}, minutes`" density="compact" variant="outlined" :rules="[rule]"
-                                :disabled="!editable" hide-details single-line class="minute-field" />
-                </td>
+                <template v-if="editable">
+                  <td v-for="(name, day) in DAYS_LONG" :key="name" class="px-1"
+                      :class="{ 'text-center text-secondary': past(day) }">
+                    <template v-if="past(day)">Past</template>
+                    <v-text-field v-else v-model.number="minutes[day]" type="number" min="0" max="1440" step="15"
+                                  :label="`${name}, minutes`" density="compact" variant="outlined" :rules="[rule]"
+                                  hide-details single-line class="minute-field" />
+                  </td>
+                </template>
+                <!-- polish A4: a confirmed week shows plain numbers, like the others' rows, not greyed-out boxes -->
+                <td v-for="(v, day) in minutes" v-else :key="day" class="text-center font-weight-medium"
+                    :class="{ 'text-secondary': v === 0 || past(day) }">{{ past(day) ? 'Past' : v === 0 ? '–' : v }}</td>
                 <td class="text-end text-no-wrap font-weight-semibold">{{ hours(total) }}</td>
               </tr>
               <tr v-for="m in others" :key="m.user_id">
@@ -161,7 +173,7 @@ async function save() {
                 </th>
                 <template v-if="m.free_min">
                   <td v-for="(v, day) in m.free_min" :key="day" class="text-center"
-                      :class="{ 'text-secondary': v === 0 }">{{ v === 0 ? '–' : v }}</td>
+                      :class="{ 'text-secondary': v === 0 || past(day) }">{{ past(day) ? 'Past' : v === 0 ? '–' : v }}</td>
                   <td class="text-end text-no-wrap">{{ hours(sum(m.free_min)) }}</td>
                 </template>
                 <td v-else colspan="8" class="text-warning">

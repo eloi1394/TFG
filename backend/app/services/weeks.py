@@ -124,8 +124,8 @@ async def start_week(session: AsyncSession, household: Household, today: date | 
     It starts on the coming Monday, or the Monday after the last week if that one is later, so the next week
     can be started while the current one runs. 409 WEEK_ALREADY_OPEN if a week is already being prepared (also
     caught by the database if two admins start one at the same moment).
-    this_week (audit B1): the week under way instead, from its Monday (days already past are part of it); 409
-    THIS_WEEK_TAKEN if the household already has a week there."""
+    this_week (audit B1): the week under way instead. It keeps its Monday as the start date, but nothing is
+    planned before today (first_day, polish A4); 409 THIS_WEEK_TAKEN if the household already has a week there."""
     if await get_draft_week(session, household.id):
         raise RuleViolation("WEEK_ALREADY_OPEN")
     today = today or date.today()
@@ -139,7 +139,7 @@ async def start_week(session: AsyncSession, household: Household, today: date | 
         if last_start is not None and start <= last_start:
             start = last_start + timedelta(days=7)
     week = Week(household_id=household.id, start_date=start, status=WeekStatus.draft,
-                tolerance_pct=household.tolerance_pct)
+                tolerance_pct=household.tolerance_pct, first_day=today.weekday() if this_week else 0)
     session.add(week)
     try:
         await session.flush()
